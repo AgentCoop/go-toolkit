@@ -15,6 +15,7 @@ on the Go standard library; the original tests use Testify.
 | `patterns/registry` | Concurrent key/value registry with optional overriding | Shared function/model/schema registries |
 | `lang/funcopt` | Typed functional options | Graph and registry configuration |
 | `lang/slice` | Generic transformations, checked conversion and literal delimiter parser | Compiler collections, indexed extraction, configuration parsing |
+| `lang/str` | Unicode-aware string utilities and edit distance | Identifier normalization, text processing and diagnostic suggestions |
 | `lang/di` | Typed factory-based dependency container | Application composition and scoped simulation services |
 | `ds` | Shared comparable-key contract | Keyed heap constructors |
 
@@ -52,7 +53,8 @@ order, err := g.TopologicalSort()
 
 See [lang/di](lang/di/README.md) for the redesigned dependency container,
 its lifecycle policies and examples. See [lang/slice](lang/slice/README.md)
-for slice utilities and migration notes.
+for slice utilities and migration notes. See [lang/str](lang/str/README.md)
+for string utilities and Unicode behavior.
 
 ## Verification
 
