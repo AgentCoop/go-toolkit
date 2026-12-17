@@ -27,6 +27,9 @@ Graph snapshots are detached; weighted values and heap elements are shallow
 copies. Set algebra reads separate snapshots, not a simultaneous atomic
 snapshot of two sets. Set Acquire callbacks must not reenter the set.
 
+See [algo/README.md](algo/README.md) for the planned algorithm catalog and package organization. Reserved directories are not implemented packages.
+See [ds/matrix/README.md](ds/matrix/README.md) for the planned matrix storage formats.
+
 ## Public API design
 
 Constructors return concrete pointers: Registry, Set, Heap, Graph and
