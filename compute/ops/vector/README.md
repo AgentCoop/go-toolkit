@@ -92,8 +92,12 @@ and a user-facing deterministic execution policy are future work.
 
 ## CUDA
 
-The NVIDIA CUDA backend registers the same typed operation tokens for AXPY,
-Scale and Copy with float32/float64 on SM 6.1 GPUs. It accepts owned device
-vector views, uses signed element strides and waits for GPU completion.
-Other CUDA operations report ErrUnsupportedKernel; the CPU implementation
-continues to provide all original 32 kernels. See ../../backend/cuda/README.md.
+The NVIDIA CUDA backend registers all eight real operations for float32 and
+float64 on CUDA GPUs with compute capability 5.0 or newer. It accepts owned
+device vector views, signed element strides and waits for GPU completion.
+Dot/DotConj use the same real reduction kernel; norms return float64, including
+FP32 inputs. Norm2 uses a scaled two-pass reduction to avoid intermediate
+overflow/underflow. GPU reductions use a fixed tree, so rounding may differ
+from the serial CPU loop. Complex CUDA operations report ErrUnsupportedKernel;
+the CPU implementation continues to provide all 32 kernels.
+See ../../backend/cuda/README.md.

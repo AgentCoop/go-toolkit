@@ -2,7 +2,7 @@
 """Generate the six simple strided vector kernels in portable PTX syntax."""
 from pathlib import Path
 
-header = ".version 6.0\n.target sm_61\n.address_size 64\n"
+header = ".version 6.0\n.target sm_50\n.address_size 64\n"
 kernels = []
 for dtype, size in (("f32", 4), ("f64", 8)):
     for op in ("axpy", "scale", "copy"):

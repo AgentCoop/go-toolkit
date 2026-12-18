@@ -1,9 +1,6 @@
 package cuda
 
-import (
-	"fmt"
-	"go-toolkit/compute/device"
-)
+import "fmt"
 
 // Private driver boundary; native handles and addresses never escape the
 // CUDA provider. A separate context belongs to each successful Open.
@@ -19,16 +16,17 @@ type driverAPI interface {
 	write(ctx uintptr, ptr uint64, src []byte) error
 	module(ctx uintptr, image []byte) (uintptr, error)
 	launch(ctx, module uintptr, name string, args launchArgs) error
+	reduce(ctx, module uintptr, name string, args reductionArgs) error
 }
 
 type gpuInfo struct {
-	name         string
-	capacity     uint64
-	major, minor int
+	name             string
+	capacity         uint64
+	major, minor     int
+	driverAPIVersion int
 }
 
 const driverName = "nvidia"
-const sm61 device.Feature = "cuda.sm61"
 
 type launchArgs struct {
 	n, ys, xs int

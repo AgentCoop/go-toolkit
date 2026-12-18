@@ -1,5 +1,5 @@
 .version 6.0
-.target sm_61
+.target sm_50
 .address_size 64
 
 .visible .entry axpy_f32(

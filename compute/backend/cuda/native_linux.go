@@ -20,6 +20,7 @@ typedef struct CUstream_st *stream;
 typedef unsigned long long devptr;
 static void *lib;
 static result (*p_Init)(unsigned int);
+static result (*p_DriverGetVersion)(int*);
 static result (*p_DeviceGetCount)(int*);
 static result (*p_DeviceGet)(device*,int);
 static result (*p_DeviceGetName)(char*,int,device);
@@ -48,6 +49,7 @@ static const char* load_driver(void) {
     lib = dlopen("libcuda.so.1", RTLD_NOW|RTLD_LOCAL);
     if (!lib) return dlerror();
     LOAD(Init,"cuInit");
+    LOAD(DriverGetVersion,"cuDriverGetVersion");
     LOAD(DeviceGetCount,"cuDeviceGetCount");
     LOAD(DeviceGet,"cuDeviceGet");
     LOAD(DeviceGetName,"cuDeviceGetName");
@@ -69,6 +71,7 @@ static const char* load_driver(void) {
     return NULL;
 }
 static result driver_init(void) { return p_Init(0); }
+static result driver_version(int *version) { return p_DriverGetVersion(version); }
 static const char* error_name(result r) {
     const char *name=NULL;
     if (p_ErrorName(r,&name)!=0 || !name) return "CUDA_ERROR";
@@ -143,6 +146,23 @@ static result launch_vector(uintptr_t ctx, uintptr_t mod,const char *name,
     if(!r) r=p_CtxSync();
     return finish(r);
 }
+
+// Same synchronous context/launch contract as elementwise kernels. The PTX
+// reduction entries require exactly 256 threads and static shared memory.
+static result launch_reduction(uintptr_t ctx, uintptr_t mod,const char *name,
+    int64_t n,uint64_t x,int64_t xs,uint64_t y,int64_t ys,uint64_t out,double scale,
+    unsigned int blocks) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    function kernel;
+    r=p_ModuleGetFunction(&kernel,(module)mod,name);
+    if(r) return finish(r);
+    devptr xp=(devptr)x, yp=(devptr)y, dst=(devptr)out;
+    void *args[]={&n,&xp,&xs,&yp,&ys,&dst,&scale};
+    r=p_Launch(kernel,blocks,1,1,256,1,1,0,NULL,args,NULL);
+    if(!r) r=p_CtxSync();
+    return finish(r);
+}
+
 */
 import "C"
 
@@ -185,7 +205,14 @@ func (nativeDriver) info(ordinal int) (gpuInfo, error) {
 	var major, minor C.int
 	err := status("CUDA device information", C.device_info(C.int(ordinal), &name[0], &size, &major, &minor))
 	name[255] = 0
-	return gpuInfo{C.GoString(&name[0]), uint64(size), int(major), int(minor)}, err
+	if err != nil {
+		return gpuInfo{}, err
+	}
+	var version C.int
+	if err := status("cuDriverGetVersion", C.driver_version(&version)); err != nil {
+		return gpuInfo{}, err
+	}
+	return gpuInfo{name: C.GoString(&name[0]), capacity: uint64(size), major: int(major), minor: int(minor), driverAPIVersion: int(version)}, nil
 }
 func (nativeDriver) create(ordinal int) (uintptr, error) {
 	var h C.uintptr_t
@@ -222,4 +249,12 @@ func (nativeDriver) launch(ctx, mod uintptr, name string, args launchArgs) error
 		f32 = 1
 	}
 	return status("cuLaunchKernel "+name, C.launch_vector(C.uintptr_t(ctx), C.uintptr_t(mod), s, C.int64_t(args.n), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.x), C.int64_t(args.xs), C.double(args.alpha), f32))
+}
+
+func (nativeDriver) reduce(ctx, mod uintptr, name string, args reductionArgs) error {
+	s := C.CString(name)
+	defer C.free(unsafe.Pointer(s))
+	return status("cuLaunchKernel "+name, C.launch_reduction(C.uintptr_t(ctx), C.uintptr_t(mod), s,
+		C.int64_t(args.n), C.uint64_t(args.x), C.int64_t(args.xs), C.uint64_t(args.y),
+		C.int64_t(args.ys), C.uint64_t(args.out), C.double(args.scale), C.uint(args.blocks)))
 }

@@ -4,7 +4,7 @@ Status: provider and device contracts, portable CPU discovery/opening,
 runtime ownership, synchronous execution, numerical descriptors, typed kernel
 registration/dispatch, borrowed typed host views and production vector
 operators are implemented. CUDA discovery, synchronous owned device buffers,
-explicit host transfers and Pascal SM 6.1 real vector write kernels are implemented.
+explicit host transfers and portable PTX real vector operations and reductions (SM 5.0+) are implemented.
 Dense/sparse linear algebra, streams and other native accelerators are proposals.
 Directories with only .gitkeep are reserved, not importable Go packages.
 CPU-only builds have no native dependency; CUDA dynamically loads the installed
@@ -45,7 +45,7 @@ compute/
     view/                   Borrowed typed host/device dense views and host sparse views
     backend/                Provider and opened-device contracts
         cpu/                Portable CPU provider and vector kernels
-        cuda/               CUDA Driver API provider and initial Pascal vector kernels
+        cuda/               CUDA Driver API provider and portable PTX vector kernels
         rocm/               Future AMD accelerator provider and kernels
     ops/
         vector/             Typed AXPY, scaling, copy, dot products and norms

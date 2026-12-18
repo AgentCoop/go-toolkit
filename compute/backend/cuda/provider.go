@@ -15,17 +15,31 @@ import (
 )
 
 // Provider discovers CUDA devices. Constructing it performs no native work.
-type Provider struct{ api driverAPI }
+type Provider struct {
+	api          driverAPI
+	portableOnly bool
+}
 
-func New() *Provider                { return &Provider{api: platformDriver()} }
+// New selects compatible optimized modules automatically.
+func New() *Provider { return &Provider{api: platformDriver()} }
+
+// NewPortable uses only the baseline PTX modules, even when optimized
+// variants are eligible. Useful for comparing implementations and debugging.
+func NewPortable() *Provider        { return &Provider{api: platformDriver(), portableOnly: true} }
 func (*Provider) Name() string      { return driverName }
 func (*Provider) Kind() device.Kind { return device.KindCUDA }
 
 func infoFor(ordinal int, g gpuInfo) device.Info {
 	info := device.Info{ID: device.ID{Kind: device.KindCUDA, Driver: driverName, Ordinal: ordinal}, Name: g.name, Vendor: "NVIDIA", CapacityBytes: g.capacity,
 		Features: []device.Feature{device.Feature(fmt.Sprintf("cuda.cc%d.%d", g.major, g.minor))}}
-	if g.major == 6 && g.minor == 1 {
-		info.Features = append(info.Features, sm61)
+	if g.driverAPIVersion > 0 {
+		info.Features = append(info.Features, device.Feature(fmt.Sprintf("cuda.api%d.%d", g.driverAPIVersion/1000, (g.driverAPIVersion%1000)/10)))
+	}
+	if portableVector.compatible(g) {
+		info.Features = append(info.Features, vectorPTX)
+	}
+	if warpReduction.compatible(g) {
+		info.Features = append(info.Features, warpReductionPTX)
 	}
 	return info
 }
@@ -98,19 +112,23 @@ func (p *Provider) Open(ctx context.Context, id device.ID) (backend.Device, erro
 	if err = ctx.Err(); err != nil {
 		return nil, errors.Join(err, a.destroy(handle))
 	}
-	return &Device{api: a, handle: handle, info: infoFor(id.Ordinal, g)}, nil
+	return &Device{api: a, handle: handle, gpu: g, portableOnly: p.portableOnly, info: infoFor(id.Ordinal, g)}, nil
 }
 
 // Device owns a private CUDA context. Native calls are serialized under mu;
 // each call restores the previous OS-thread context before returning.
 type Device struct {
-	mu       sync.Mutex
-	api      driverAPI
-	handle   uintptr
-	module   uintptr
-	info     device.Info
-	closed   bool
-	closeErr error
+	mu                 sync.Mutex
+	api                driverAPI
+	handle             uintptr
+	vectorModule       loadedPTX
+	reductionModule    loadedPTX
+	gpu                gpuInfo
+	portableOnly       bool
+	reductionWorkspace uint64
+	info               device.Info
+	closed             bool
+	closeErr           error
 }
 
 func (d *Device) Info() device.Info { return d.info.Clone() }

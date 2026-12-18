@@ -30,55 +30,55 @@ func blocks(ctx context.Context, n int, fn func(lo, hi int)) error {
 
 // CPU kernels are trusted implementations: operator wrappers validate shape,
 // device ownership, bounds and aliasing before resolving and invoking them.
-func axpy[T vector.Number](ctx context.Context, _ compute.KernelContext, y, x view.Vector[T], alpha T) error {
+func axpy[T vector.Number](ctx context.Context, _ compute.KernelContext, y, x view.Vector[T], alpha T, workers int) error {
 	n := y.Len()
 	yd, yo := y.HostStorage()
 	xd, xo := x.HostStorage()
 	ys, xs := y.Stride(), x.Stride()
 	if ys == 1 && xs == 1 {
 		yy, xx := yd[yo:yo+n], xd[xo:xo+n]
-		return blocks(ctx, n, func(lo, hi int) {
+		return elementwiseBlocks(ctx, n, workers, func(lo, hi int) {
 			for i := lo; i < hi; i++ {
 				yy[i] += alpha * xx[i]
 			}
 		})
 	}
-	return blocks(ctx, n, func(lo, hi int) {
+	return elementwiseBlocks(ctx, n, workers, func(lo, hi int) {
 		for i := lo; i < hi; i++ {
 			yd[yo+i*ys] += alpha * xd[xo+i*xs]
 		}
 	})
 }
 
-func scale[T vector.Number](ctx context.Context, _ compute.KernelContext, x view.Vector[T], alpha T) error {
+func scale[T vector.Number](ctx context.Context, _ compute.KernelContext, x view.Vector[T], alpha T, workers int) error {
 	n := x.Len()
 	data, off := x.HostStorage()
 	stride := x.Stride()
 	if stride == 1 {
 		values := data[off : off+n]
-		return blocks(ctx, n, func(lo, hi int) {
+		return elementwiseBlocks(ctx, n, workers, func(lo, hi int) {
 			for i := lo; i < hi; i++ {
 				values[i] *= alpha
 			}
 		})
 	}
-	return blocks(ctx, n, func(lo, hi int) {
+	return elementwiseBlocks(ctx, n, workers, func(lo, hi int) {
 		for i := lo; i < hi; i++ {
 			data[off+i*stride] *= alpha
 		}
 	})
 }
 
-func copyVector[T vector.Number](ctx context.Context, _ compute.KernelContext, dst, src view.Vector[T]) error {
+func copyVector[T vector.Number](ctx context.Context, _ compute.KernelContext, dst, src view.Vector[T], workers int) error {
 	n := dst.Len()
 	dd, do := dst.HostStorage()
 	sd, so := src.HostStorage()
 	ds, ss := dst.Stride(), src.Stride()
 	if ds == 1 && ss == 1 {
 		d, s := dd[do:do+n], sd[so:so+n]
-		return blocks(ctx, n, func(lo, hi int) { copy(d[lo:hi], s[lo:hi]) })
+		return elementwiseBlocks(ctx, n, workers, func(lo, hi int) { copy(d[lo:hi], s[lo:hi]) })
 	}
-	return blocks(ctx, n, func(lo, hi int) {
+	return elementwiseBlocks(ctx, n, workers, func(lo, hi int) {
 		for i := lo; i < hi; i++ {
 			dd[do+i*ds] = sd[so+i*ss]
 		}

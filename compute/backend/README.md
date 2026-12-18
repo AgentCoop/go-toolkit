@@ -293,12 +293,40 @@ No implicit device fallback, memory transfer or global default device.
 ## What to implement next
 
 Portable CPU execution, typed dispatch, borrowed host views, owned CUDA device
-storage, synchronous transfers and the initial Pascal vector write kernels
-are implemented. Next add reductions and dense/sparse linear algebra kernels,
+storage, synchronous transfers and the portable PTX vector operations and reductions
+are implemented. Next add complex and dense/sparse linear algebra kernels,
 extend GPU architecture coverage, and introduce streams only when a consumer
 requires asynchronous execution.
 
 ## CUDA backend
 
 See [cuda/README.md](cuda/README.md) for the dynamically loaded NVIDIA driver,
-private context lifecycle, optional device allocation capability and Pascal vector kernels.
+private context lifecycle, optional device allocation capability and portable PTX vector kernels.
+
+## Portable CPU parallelism
+
+`cpu.Kernels()` automatically partitions large AXPY, Scale and Copy operations
+across Go scheduler workers (up to `runtime.GOMAXPROCS(0)`). Small vectors run
+inline. `cpu.KernelsWithWorkers(1)` selects the serial baseline; positive limits
+cap workers per operation, and zero selects automatic parallelism.
+Each worker owns a disjoint logical output range; all workers finish before the
+operation returns. Cancellation may leave multiple partially written ranges.
+Dot and norm reductions remain serial to preserve the existing accumulation
+order and robust norm semantics. Workers use plain Go, without cgo or explicit
+SIMD. The worker limit is per operation, not a global concurrency quota.
+
+To measure the CPU and CUDA implementations on the same real vectors:
+
+```sh
+CUDA_REQUIRE_GPU=1 go test ./compute/backend/cuda -run '^$' \
+    -bench '^BenchmarkVectorBackends$' -benchtime=100ms -count=3 -cpu="$(nproc)"
+```
+
+The benchmark reports serial CPU (CPU1), automatic multicore CPU (CPUAuto),
+device-resident CUDA (CUDAResident), and CUDA including input uploads and
+output download (CUDATransfer). Both FP32 and FP64 are covered. Allocation,
+initialization, warmup and correctness checks are outside the timed interval;
+CUDA kernel dispatch and synchronization are inside it. The reported MB/s is
+logical kernel traffic, not measured physical memory or PCIe bandwidth.
+Without CUDA_REQUIRE_GPU=1, unavailable CUDA cases are skipped while CPU
+benchmarks run normally.

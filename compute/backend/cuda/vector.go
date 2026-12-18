@@ -16,14 +16,30 @@ import (
 )
 
 //go:generate python3 kernels/generate.py
-//go:generate ptxas -arch=sm_61 -O3 kernels/vector.ptx -o kernels/vector.sm61.cubin
-//go:embed kernels/vector.sm61.cubin
-var vectorImage []byte
+//go:embed kernels/vector.ptx
+var vectorSource string
+
+// cuModuleLoadData requires NUL-terminated PTX. The driver JIT compiles it
+// for the current CUDA context's actual GPU rather than a fixed architecture.
+var vectorImage = []byte(vectorSource + "\x00")
+
+// vectorPTX identifies devices meeting the minimum compute capability and
+// driver API version of the embedded portable vector program (SM 5.0 / CUDA 9).
+// The driver still has to successfully JIT-compile the program.
+const vectorPTX device.Feature = "cuda.vector_ptx"
+const minVectorComputeMajor = 5
+const minPortableDriverAPI = 9000
+
+var portableVector = ptxVariant{
+	id: "vector-ptx60", image: vectorImage, minMajor: minVectorComputeMajor, minDriverAPI: minPortableDriverAPI,
+}
 
 type realNumber interface{ float32 | float64 }
 
-// Kernels registers the initial Pascal (SM 6.1) real vector write kernels.
-// Other devices or operators resolve normally to ErrUnsupportedKernel.
+// Kernels registers portable real vector arithmetic and reductions for SM 5.0 and newer.
+// Devices below the PTX baseline and unsupported operators resolve normally
+// to ErrUnsupportedKernel. Only an optimized module compatibility rejection
+// can choose another CUDA variant, before any kernel launches.
 func Kernels() backend.KernelProviderFunc {
 	return func(r *dispatch.Registry) error {
 		if err := registerVector(r, vector.Float32(), "f32"); err != nil {
@@ -44,12 +60,15 @@ func registerVector[T realNumber](r *dispatch.Registry, o vector.Operations[T], 
 	})); err != nil {
 		return err
 	}
-	return register(r, o.CopyOp, key, vector.CopyKernel[T](func(ctx context.Context, k compute.KernelContext, y, x view.Vector[T]) error {
+	if err := register(r, o.CopyOp, key, vector.CopyKernel[T](func(ctx context.Context, k compute.KernelContext, y, x view.Vector[T]) error {
 		return runVector(ctx, k, "copy_"+suffix, y, x, 0)
-	}))
+	})); err != nil {
+		return err
+	}
+	return registerReductions(r, key, o, suffix)
 }
 func register[F any](r *dispatch.Registry, op dispatch.Operation[F], key dispatch.Key, fn F) error {
-	return dispatch.Register(r, op, key, dispatch.Candidate[F]{ID: "cuda-sm61", Driver: driverName, Requires: []device.Feature{sm61}, Deterministic: true, Kernel: fn})
+	return dispatch.Register(r, op, key, dispatch.Candidate[F]{ID: "cuda-ptx", Driver: driverName, Requires: []device.Feature{vectorPTX}, Deterministic: true, Kernel: fn})
 }
 
 func runVector[T realNumber](ctx context.Context, k compute.KernelContext, name string, y, x view.Vector[T], alpha T) error {
@@ -86,18 +105,14 @@ func runVector[T realNumber](ctx context.Context, k compute.KernelContext, name 
 	if y.Len() == 0 {
 		return nil
 	}
-	if !d.info.HasFeature(sm61) {
-		return fmt.Errorf("%w: SM 6.1 required", backend.ErrUnsupportedCapability)
+	if !d.info.HasFeature(vectorPTX) {
+		return fmt.Errorf("%w: compute capability %d.0+ and CUDA driver API 9.0+ required", backend.ErrUnsupportedCapability, minVectorComputeMajor)
 	}
-	if d.module == 0 {
-		d.module, err = d.api.module(d.handle, vectorImage)
-		if err != nil {
-			d.module = 0
-			return err
-		}
+	if err := d.loadModuleLocked(&d.vectorModule, portableVector); err != nil {
+		return err
 	}
 	size := view.DTypeOf[T]().Size()
-	return d.api.launch(d.handle, d.module, name, launchArgs{
+	return d.api.launch(d.handle, d.vectorModule.handle, name, launchArgs{
 		n: y.Len(), ys: y.Stride(), xs: x.Stride(),
 		y: yb.ptr + uint64(y.Offset()*size), x: xb.ptr + uint64(x.Offset()*size),
 		alpha: float64(alpha), f32: size == 4,
