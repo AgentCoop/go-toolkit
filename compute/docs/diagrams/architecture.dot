@@ -1,0 +1,36 @@
+digraph architecture {
+  graph [rankdir=TB, bgcolor="#F8FAFC", pad=0.25, nodesep=0.35, ranksep=0.50,
+    fontname="DejaVu Sans", fontsize=13, labelloc=t, compound=true];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=12,
+    color="#CBD5E1", fontcolor="#0F172A", fillcolor="#FFFFFF", penwidth=1.3, margin="0.18,0.12"];
+  edge [fontname="DejaVu Sans", fontsize=10, color="#64748B", fontcolor="#475569",
+    arrowsize=0.7, penwidth=1.3];
+  app [label="Application / numerical algorithms", fillcolor="#E2E8F0", color="#64748B", fontsize=14];
+  ops [label="compute/ops\nTyped mathematical operators\nValidate operands & aliasing", fillcolor="#DBEAFE", color="#3B82F6"];
+  runtime [label="compute.Runtime\nCompose providers & kernels\nOwn opened devices and resources", fillcolor="#DBEAFE", color="#3B82F6"];
+  views [label="compute/view\nTyped views over host slices\nor device buffers", fillcolor="#F1F5F9"];
+  dispatch [label="compute/dispatch\nFrozen typed kernel registry\nOperation · device · dtype · layout", fillcolor="#EDE9FE", color="#8B5CF6"];
+  exec [label="Execution / Stream\nSynchronous call or ordered queue\nEvents and runtime leases", fillcolor="#EDE9FE", color="#8B5CF6"];
+  cpu [label="CPU backend\nGo kernels + software streams\nMulticore writes; serial reductions", fillcolor="#DCFCE7", color="#16A34A"];
+  cuda [label="CUDA backend\nDriver API + JIT PTX kernels\nNative streams & events", fillcolor="#DCFCE7", color="#16A34A"];
+  host [label="Host slices\nGo CPU memory", fillcolor="#F1F5F9"];
+  gpu [label="Owned buffers\nGPU device memory", fillcolor="#F1F5F9"];
+  {rank=same; ops; runtime;}
+  {rank=same; views; dispatch; exec;}
+  {rank=same; cpu; cuda;}
+  {rank=same; host; gpu;}
+  app -> ops [label="numerical calls"];
+  app -> runtime [label="configure · open"];
+  ops -> dispatch [label="resolve kernel"];
+  ops -> views [label="inspect"];
+  runtime -> dispatch [label="register · freeze", style=dashed, color="#8B5CF6"];
+  runtime -> exec [label="bind · own"];
+  ops -> exec [label="submit", constraint=false];
+  dispatch -> cpu [label="CPU candidate"];
+  dispatch -> cuda [label="CUDA candidate"];
+  exec -> cpu [style=dashed, label="execute", color="#8B5CF6"];
+  exec -> cuda [style=dashed, label="enqueue", color="#8B5CF6"];
+  cpu -> host;
+  cuda -> gpu;
+  host -> gpu [dir=both, label="explicit transfer", color="#0D9488", fontcolor="#0F766E", constraint=false];
+}

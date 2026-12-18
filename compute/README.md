@@ -1,411 +1,489 @@
-# Compute execution backend
+# Compute
 
-Status: provider and device contracts, portable CPU discovery/opening,
-runtime ownership, synchronous execution, numerical descriptors, typed kernel
-registration/dispatch, borrowed typed host views and production vector
-operators are implemented. CUDA discovery, synchronous owned device buffers,
-explicit host transfers and portable PTX real vector operations and reductions (SM 5.0+) are implemented.
-Ordered CPU and native CUDA streams, completion events, asynchronous transfers,
-vector operations and device-resident scalar reductions are implemented.
-Dense/sparse linear algebra and other native accelerators are proposals.
-Directories with only .gitkeep are reserved, not importable Go packages.
-CPU-only builds have no native dependency; CUDA dynamically loads the installed
-NVIDIA driver on supported systems. See [backend/README.md](backend/README.md),
-[descriptor/README.md](descriptor/README.md), [dispatch/README.md](dispatch/README.md),
-[view/README.md](view/README.md) and [ops/vector/README.md](ops/vector/README.md).
+A typed numerical execution layer for Go, with native CPU and NVIDIA CUDA
+backends. Algorithms express numerical operations against an execution
+context rather than implementing a separate algorithm for each device.
 
-## Goals
+The package provides explicit device selection, typed kernel dispatch,
+host and device memory views, synchronous operations, and asynchronous
+streams and events. It does not silently transfer data or fall back to
+another device.
 
-Provide a reusable hardware-independent execution layer for numerical algorithms,
-including FreeSPICE, scientific computing, signal processing and eventual ML.
-An algorithm chooses *what* to compute; an operator defines the contract; a
-dispatcher selects a kernel; a device backend manages *where* data and work live.
+- [Architecture](#architecture)
+- [Synchronous execution](#synchronous-execution)
+- [Asynchronous execution](#asynchronous-execution)
+- [Backend capabilities](#backend-capabilities)
+- [Benchmarks](#benchmarks)
+- [Build and test](#build-and-test)
 
-The reference is PyTorch's separation of operator schemas, backend-specific
-kernels, dispatch, device management, allocation and accelerator integration:
-- [Dispatched operators](https://docs.pytorch.org/tutorials/advanced/dispatcher.html)
-- [Accelerator integration](https://docs.pytorch.org/docs/main/accelerator/index.html)
-- [Device management](https://docs.pytorch.org/docs/main/accelerator/device.html)
+## Architecture
 
-This is not a PyTorch port. Prefer Go's typed functions, explicit execution
-contexts and concrete return types. Do not copy its thread-local dispatch state,
-Python integration, full tensor API, autograd engine or graph compiler.
+![Compute architecture: numerical algorithms, operations, runtime, dispatch, device and backend layers](docs/diagrams/architecture.svg)
 
-## Package boundaries
+The separation between algorithms, operation APIs and kernel implementations
+allows the same numerical code to target different devices. For example, an
+iterative solver can express its inner loop using vector updates, dot products
+and norms. CPU kernels operate on Go slices; CUDA kernels operate on device
+buffers. The solver explicitly chooses where its working data lives.
 
-```text
-compute/
-    README.md
-    runtime.go              Provider composition and device ownership
-    device.go               Opaque runtime-owned device identity
-    execution.go            Synchronous kernel invocation and leases
-    stream.go               Runtime-owned asynchronous stream wrapper
-    event.go                Runtime-owned completion event wrapper
-    device/                 Device kind, runtime-local identity, capabilities
-    descriptor/             Scalar dtype, storage layout, operand metadata
-    dispatch/               Typed operation identifiers and kernel registration
-    memory/                 Optional allocator and provider buffer contracts
-    stream/                 Stream factory, queue, event and transfer contracts
-    view/                   Borrowed typed host/device dense views and host sparse views
-    backend/                Provider and opened-device contracts
-        cpu/                Portable CPU provider and vector kernels
-        cuda/               CUDA Driver API provider and portable PTX vector kernels
-        rocm/               Future AMD accelerator provider and kernels
-    ops/
-        vector/             Typed AXPY, scaling, copy, dot products and norms
-        linalg/             GEMV, GEMM, triangular solve, factorization contracts
-        sparse/             SpMV, sparse triangular solve and factorization contracts
-        elementwise/        Unary/binary arithmetic and transformations
-        reduction/          Sum, min/max, other reductions
-        transfer/           Explicit copies and conversions
-```
+### Package responsibilities
 
-The root package owns Runtime and Execution, runtime options and device
-provider composition. Dispatch/execution policies will be introduced with
-their concrete consumers. Further packages (e.g. graph, profiler,
-tensor, fft, Metal, Vulkan, FPGA) are deliberately not reserved until a concrete
-consumer needs them. CPU SIMD/BLAS implementations are alternative CPU kernels,
-not different physical device kinds.
+| Package | Responsibility |
+| --- | --- |
+| [compute](.) | Runtime, device discovery and opening, execution bindings and stream lifecycle. |
+| [ops/vector](ops/vector) | Typed vector operations: arithmetic, updates, reductions and scalar-dependent operations. |
+| [ops/transfer](ops/transfer) | Explicit upload and download between host and device storage. |
+| [descriptor](descriptor) | Type, layout and operation metadata. |
+| [dispatch](dispatch) | Typed operation tokens and kernel selection. |
+| [device](device) | Device identity, kind, driver and capabilities. |
+| [memory](memory) | Buffer allocation, ownership and memory domains. |
+| [view](view) | Typed views of host slices or device buffers, including vector and matrix layouts. |
+| [stream](stream) | Backend-independent stream, event and asynchronous transfer contracts. |
+| [backend](backend) | Device provider and kernel registration contracts. |
+| [backend/cpu](backend/cpu) | Native Go kernels and CPU work queues. |
+| [backend/cuda](backend/cuda) | CUDA Driver API, device allocation, PTX kernels and native streams/events. |
 
-| Existing package | Responsibility after adding compute |
-|---|---|
-| ds/matrix | Host-side structural storage: dense, COO, CSR, CSC; construction and indexing |
-| algo/numeric/linalg | High-level mathematical solvers and factorization strategies using kernels as appropriate |
-| algo/numeric/nonlinear | Newton methods, convergence, damping, continuation |
-| algo/numeric/dae | Implicit integration algorithms |
-| algo/numeric/timestepping | Step selection, rollback, error estimation |
-| patterns/registry | Reusable registry infrastructure; optional implementation detail of dispatch |
-| lang/di | Application/service composition; no dependency on it in compute |
+### Execution and dispatch
 
-Ownership of the dependency direction:
+1. Register the required backend providers and kernel implementations when
+   creating a runtime. Its kernel registry is then frozen.
+2. Discover devices with `Runtime.Devices` and open a selected device with
+   `Runtime.Open`. An opened device owns backend-specific resources.
+3. Obtain an execution binding with `Runtime.Execution`. It associates
+   operations with the device and the runtime's kernel registry; there is no
+   process-wide current device.
+4. A typed operation selects a compatible kernel using its operation token,
+   primary operand type and layout, device kind, driver and required features.
+   Kernel priority and deterministic eligibility participate in selection.
+5. The selected kernel executes directly or is submitted through a stream.
+   Synchronous and asynchronous operations have distinct dispatch tokens.
 
-```text
-application -> algo/numeric -> compute/ops -> compute (runtime)
-application -> ds/matrix
-application adapters -> ds/matrix and compute/view
-application composition -> compute/backend/cpu (or cuda, rocm)
-compute/backend/* -> compute/ops, compute and low-level contracts
-compute -> compute/{backend, device, descriptor, dispatch, memory, stream}
-compute/backend -> compute/device
-compute/view -> compute, compute/{device, descriptor}
-compute/view -> compute.Buffer (owned device storage)
-compute/dispatch -> compute/{device, descriptor}
-```
+A missing compatible kernel is an error. A failed kernel is not retried on
+another device. Opening the same device ID twice creates separate handles;
+operands must belong to the appropriate opened device.
 
-Host matrix packages should not import compute merely to store values; bridge
-them with explicit view adapters at the consumer/operator boundary. The root
-runtime and operator packages must never import concrete backends. Registration
-is explicit at runtime construction, eliminating import cycles and global init
-side effects. Backends must not call high-level solver algorithms to implement
-the same operator.
+### Data and ownership
 
-## Mapping PyTorch concepts to Go
+A view describes an existing allocation or Go slice; it does not own it.
+The CPU backend works with host slices. CUDA uses explicit device buffers
+allocated through an execution binding. Transfers are explicit operations.
 
-| PyTorch concept | Proposed counterpart |
-|---|---|
-| ATen operator schema | Typed operation token plus documented input/output contract |
-| Dispatch key and kernel table | Operation ID + device kind + dtype + layout + kernel selection policy |
-| CPU / CUDA / accelerator kernels | Registered Go functions or native-library adapters |
-| Tensor/storage | Typed views and independently owned buffers; no mandatory tensor |
-| Device guard / current device | Explicit runtime-local device and Execution |
-| Stream and event | Explicit queue and completion handle, when async is available |
-| Allocator | Device-specific memory manager; optional pooling after measurement |
-| Autograd and graph compilation | Separate future layers above dispatch, not backend requirements |
+Keep buffers and their views valid until all operations using them have
+completed. Do not write host or device data concurrently with conflicting
+queued operations. Close streams and buffers before closing their runtime. A CUDA buffer close
+may synchronize other pending native work on its device.
+The runtime also closes its owned resources during shutdown, after rejecting
+new work and draining active work.
 
-## Core contracts (runtime, provider, synchronous execution and dispatch implemented)
+For iterative algorithms, allocate working storage once, upload initial
+data, perform repeated numerical operations where the data resides, and
+download only what the host actually needs. This avoids paying the cost of
+host/device transfers for every vector operation.
 
-### Runtime, devices and execution
+## Synchronous execution
 
-A Runtime owns provider registration and opened device resource lifetimes.
-It also owns an independent frozen kernel registry.
-Multiple runtimes can coexist with different provider configurations.
-Execution is a lightweight immutable binding to one device and creates
-independent streams on that device; Go context.Context is passed to individual calls separately.
+A synchronous operation returns only after its work completes. A host scalar
+returned by a reduction is immediately available to the caller. This is the
+simplest interface for ordinary numerical code.
 
-```go
-// Package compute/backend.
-type Provider interface {
-    Name() string
-    Kind() device.Kind
-    Discover(ctx context.Context) ([]device.Info, error)
-    Open(ctx context.Context, id device.ID) (Device, error)
+The examples below use two small error-checking helpers:
+
+~~~go
+func must[T any](value T, err error) T {
+    check(err)
+    return value
 }
 
-type Device interface {
-    Info() device.Info
-    Close() error
+func check(err error) {
+    if err != nil {
+        panic(err)
+    }
 }
-```
+~~~
 
-A Provider discovers and opens devices. The opened backend.Device is owned by
-the runtime; the user-facing device handle is a separate concrete wrapper with
-runtime-local identity. Provider.Name is the driver identifier, distinct from
-a device kind or numerical kernel provider. See
-[backend/README.md](backend/README.md) for discovery, lifecycle, errors and
-optional capability contracts.
+### Native Go CPU
 
-Kernel registration is a separate explicit hook (backend.KernelProvider).
-Runtime construction invokes those hooks on the builder registry before freezing
-and publishing it. Register hooks with compute.Options{}.WithKernels(provider).
-Additional CPU kernel providers (e.g. BLAS) can register
-kernels without introducing new devices. The runtime consumes an optional memory.Allocator capability for owned device
-storage and transfers. Streams are optional via stream.Factory, implemented
-by both the CPU and CUDA devices. The runtime has no backend-specific queue or
-completion logic.
+The following example performs AXPY (\(y \leftarrow y + \alpha x\)) and
+then computes a dot product.
 
-Working bootstrap (imports: context, compute, compute/backend/cpu, compute/device):
-
-```go
+~~~go
 ctx := context.Background()
-rt, err := compute.New(ctx, compute.Options{}.WithBackend(cpu.New()))
-if err != nil { /* return error */ }
-defer rt.Close()
-
-dev, err := rt.Open(ctx, device.ID{
-    Kind: device.KindCPU, Driver: "go", Ordinal: 0,
-})
-if err != nil { /* return error */ }
-exec, err := rt.Execution(dev)
-if err != nil { /* return error */ }
-
-err = exec.Run(ctx, func(ctx context.Context, call compute.KernelContext) error {
-    // Execute a typed, synchronous kernel using call.Device() when needed.
-    return nil
-})
-```
-
-The example is intentionally schematic; the tested, runnable AXPY example is in
-[example_test.go](example_test.go). New validates configuration but never
-discovers/opens devices implicitly. Devices(ctx) returns a detached, sorted
-inventory; Open creates a distinct owned handle on each call. Execution rejects
-nil, copied or foreign-runtime device handles.
-
-Run invokes the callback inline, acquires a runtime lease, releases it on
-return or panic, and returns the callback result unchanged. No task allocation,
-worker pool or queue is created by Run. Independent calls are not serialized;
-kernels are responsible for any native thread-affinity/queue requirements and
-callers for safe access to shared mutable operands. KernelContext is borrowed
-and must not escape the callback or close its backend handle.
-
-Runtime.Close stops admission, drains accepted discovery/open/execution
-calls, drains streams and events, closes handles in reverse publication order,
-joins cleanup errors, and
-returns the same terminal result to concurrent/repeated callers. It cannot
-interrupt in-flight work. Do not call Close from an admitted callback or provider
-call on that runtime. Early per-device release is intentionally not implemented:
-the runtime owns all successful opens until shutdown. There is no package
-singleton or hidden thread-local current device.
-
-
-### Operator and kernel registration
-
-An operator has a stable namespaced name (e.g. vector.axpy.f64) and a single
-typed Go kernel signature. The definition also documents shapes, layouts,
-dtype, device placement, aliasing, mutation, errors and numerical guarantees.
-Operator packages validate semantic constraints before dispatch. Backend
-implementations are interchangeable only when they satisfy the same semantics.
-
-```go
-// Package dispatch.
-type Key struct {
-    Device device.Kind
-    DType  descriptor.DType
-    Layout descriptor.Layout
-}
-
-type Operation[F any] struct {
-    // Opaque identity; constructed with a unique, namespaced name.
-}
-
-func Define[F any](name string) Operation[F]
-func Register[F any](r *Registry, op Operation[F], key Key,
-    candidate Candidate[F]) error
-func Resolve[F any](r *Registry, op Operation[F], key Key,
-    request Request) (F, error)
-```
-
-Go does not support a method introducing independent type parameters; use
-generic free functions for registration and lookup. F is the exact function
-signature (validate it is a non-nil function at registration); registration
-must reject a different operation token using an already-registered name,
-even if its function type matches. Define constructs a token without global
-registration; the runtime owns name uniqueness.
-The internals may erase F in one registry and verify its type when resolving,
-but callers and kernels must remain strongly typed. Use one checked assertion
-per resolution, not reflection over operands or an []any call boundary.
-
-The registry is populated before publication, then frozen. The implementation
-uses an atomic publication flag and immutable maps for lock-free concurrent
-resolution. Define rejects invalid names/non-function signatures; registration
-checks nonnil functions. Request validates all descriptors and derives its Key
-from the documented primary operand. Duplicate
-registrations of the same operation/key/implementation ID fail. Multiple
-candidates for the same key are valid if implementation IDs differ. Candidates
-declare capability and shape/stride constraints, priority, and supported driver
-or device family. Their applicability tests must be deterministic and side
-effect free.
-
-Resolution:
-
-1. Validate operands (shape, dtype, device ownership, mutability, aliasing).
-2. Derive a dispatch key from the operator's documented primary operand.
-3. Filter candidates using the complete operand metadata, runtime device
-   capabilities, implementation constraints and requested execution policy.
-4. Choose the supported candidate by deterministic priority and ID tie-breaker.
-5. Invoke the typed kernel. Missing candidates return ErrUnsupportedKernel.
-
-A single DType/Layout is only a coarse indexing key, not the whole type system:
-operators with multiple input/output dtypes and layout combinations must
-validate every operand and constrain candidate eligibility accordingly.
-For heterogeneous operations extend the traits or use a distinct typed token.
-Ordinal selects placement, not a separate kernel table.
-
-There is no silent GPU-to-CPU dispatch. A GPU-resident operand cannot be passed
-to a host kernel; CPU SIMD -> portable Go is a same-residency fallback.
-Changing devices requires an explicit transfer policy/call, not a hidden copy.
-Kernel execution errors are not an invitation to retry another kernel (mutation
-may already have occurred). Resolve before mutating data.
-
-### Example: AXPY (implemented)
-
-```go
-rt, err := compute.New(ctx,
+rt := must(compute.New(ctx,
     compute.Options{}.WithBackend(cpu.New()),
     compute.Options{}.WithKernels(cpu.Kernels()),
-)
-// Open a CPU device, construct an Execution and borrowed vectors x, y.
-err = vector.AXPY64(ctx, exec, y, x, alpha)
-```
+))
+defer func() { check(rt.Close()) }()
 
-The operation computes y := alpha*x + y. Only y is modified; operands have
-matching length and belong to exec's exact opened CPU device. Exact x=y
-aliasing is permitted but possible partial overlap and self-overlapping
-outputs are rejected before mutation. Empty arrays are valid inputs for
-registered kernels. Signed strides and broadcast inputs are supported.
+dev := must(rt.Open(ctx, device.ID{Kind: device.KindCPU, Driver: "go"}))
+exec := must(rt.Execution(dev))
 
-```text
-vector.AXPY64(ctx, exec, y, x, alpha)
-  -> validate inputs
-  -> Execution.Run (borrow provider handle under runtime lease)
-     -> resolve vector.Float64().AXPYOp for (cpu, float64, strided)
-     -> portable CPU kernel
-```
+x := must(view.NewVector(dev, []float64{1, 2, 3}))
+data := []float64{10, 20, 30}
+y := must(view.NewVector(dev, data))
 
-The operation sets Float32, Float64, Complex64 and Complex128 also implement
-Scale, Copy, Dot, DotConj, Norm1, Norm2 and NormInf. Providers reuse the stable
-typed tokens (e.g. vector.Float64().AXPYOp). See the runnable example and
-contracts in [ops/vector/README.md](ops/vector/README.md). Native CUDA, SIMD
-and BLAS implementations remain future work.
+ops := vector.Float64()
+check(ops.AXPY(ctx, exec, y, x, 2))
+dot := must(ops.Dot(ctx, exec, x, y))
 
-### Storage, views and device memory
+fmt.Println(data, dot) // [12 24 36] 168
+~~~
 
-Host-side matrices remain ordinary Go data structures and can expose borrowed
-typed views without copying where layout permits. A view is not an allocator.
-It references storage, scalar type, shape, strides and offset; layout and
-bounds are validated, including overflow and empty dimensions.
+`cpu.Kernels()` uses automatic worker selection for supported vector
+operations. Use `cpu.KernelsWithWorkers(1)` to register a serial CPU
+implementation for comparison or smaller workloads.
 
-Implemented CPU views borrow typed Go slices and bind to the exact opened
-compute.Device. Dense, Vector and Matrix support checked storage intervals,
-signed strides, non-copying transformations and conservative alias checks.
-COO and canonical CSR/CSC borrow separate typed structural arrays and values.
-Structural arrays are immutable by contract. See [view/README.md](view/README.md).
-Next add owned host and device buffers without changing the operator contract. Raw Go byte storage
-must not be reinterpreted as arbitrary typed memory without validated alignment
-and layout; prefer typed host allocations. Accelerator memory is opaque and
-must never be exposed as a dereferenceable Go pointer or slice.
+Runnable example (including imports and the asynchronous CPU continuation):
+[main.go](docs/examples/sync_cpu/main.go).
 
-- A device allocation belongs to exactly one runtime/device and has explicit
-  ownership, byte size and lifetime. Views borrow the storage; they do not
-  independently free it. Keep the owner alive through each execution.
-- Allocations expose explicit Close for release (especially native resources).
-  Reject use after release; repeated release is safe. For synchronous execution,
-  callers must not concurrently close storage used by a kernel.
-- Asynchronous CUDA buffer release drains submitted native work before freeing
-  storage. CPU host views borrow Go slices; keep conflicting access ordered.
-- Transfers validate source/destination ownership, sizes, dtypes and layout.
-  Device and dtype conversion are separate operations; copies are never implicit.
-- Sparse views separate integer index storage from values: CSR/CSC have
-  offsets, indices, values, dimensions and nonzero count. Validate structure
-  at construction and distinguish structural vs numeric mutation.
-- Dense/sparse formats need not share one universal matrix interface. Operators
-  declare the specific views they consume.
+~~~bash
+go run ./compute/docs/examples/sync_cpu
+~~~
 
-Phase two may add float32, complex128, complex64 and integer indices as
-operator-specific support. FreeSPICE should default to float64, with complex128
-for AC analysis, never implicit lower-precision conversion.
+### Synchronous CUDA
 
-### Synchronous and asynchronous execution
+Register `cuda.New()` and `cuda.Kernels()`, select a CUDA device, allocate
+device buffers and upload data using the transfer operations. The
+synchronous vector API itself remains unchanged: the execution binding and
+operand views determine the selected implementation.
 
-Execution.Run stays eager and synchronous. Execution.NewStream creates an
-ordered queue for asynchronous operations. Native CUDA streams and CPU
-software queues provide explicit markers and dependencies. Stream submission
-does not guarantee completion; contexts cancel admission or waiting, not
-accepted hardware work. Host reads and conflicting cross-stream accesses
-require synchronization. The async vector reduction results can stay in
-one-element device views, allowing iterative algorithms to compose primitives
-without a host scalar readback.
+For example, after creating the device vectors shown in the CUDA example
+below, the corresponding blocking sequence is:
 
-See [stream/README.md](stream/README.md) for APIs, lifetimes and benchmarks.
-Graph scheduling, kernel fusion, memory pooling and profiling remain future
-optimizations to justify with measurements.
+~~~go
+check(transfer.Upload(ctx, x, []float64{1, 2, 3}))
+check(transfer.Upload(ctx, y, []float64{10, 20, 30}))
 
-### Resource-heavy operations
+ops := vector.Float64()
+check(ops.AXPY(ctx, exec, y, x, 2))
+dot := must(ops.Dot(ctx, exec, x, y))
 
-Dispatching every scalar addition in a numerical loop is counterproductive.
-Dispatch vector/matrix primitives, batched operations and coarse-grained
-factorization/solve calls. Resolve once for repeated work when possible.
+result := make([]float64, 3)
+check(transfer.Download(ctx, result, y))
+fmt.Println(result, dot) // [12 24 36] 168
+~~~
 
-Not every kernel returns a tensor. For example, sparse factorization should
-produce an owned factorization handle with an explicit Close. Use typed
-operation contracts for symbolic analysis, numeric factorization/refactor and
-solve, so a fixed sparsity pattern can reuse expensive ordering/symbolic work.
-Backend-specific factorization storage remains opaque; handles bind to the
-same runtime/device as their input. The public solver layer owns convergence,
-pivoting policy where applicable, tolerances and numerical diagnostics.
+Runnable example: [main.go](docs/examples/sync_cuda/main.go).
 
-## FreeSPICE execution example
+~~~bash
+go run ./compute/docs/examples/sync_cuda
+~~~
 
-```text
-Transient solver (free-spice)
-  -> DAE integrator and adaptive stepping (algo/numeric)
-     -> Newton iteration (algo/numeric/nonlinear)
-        -> circuit residual/Jacobian assembly (free-spice)
-        -> sparse linear solver strategy (algo/numeric/linalg)
-           -> analyze sparsity pattern (once when structure is stable)
-           -> numeric factorization/refactor (per Newton iteration)
-           -> triangular solves / residual reductions (compute/ops)
-              -> dispatcher -> CPU sparse kernel or accelerator provider
-```
+On CUDA, returning a Go scalar from a synchronous reduction requires making
+that result available on the host. For a scalar consumed by later device
+kernels, prefer the asynchronous, device-resident form.
 
-Keep circuit stamping, time-dependent device models, convergence decisions,
-state rollback and time stepping out of compute. Keep matrices resident across
-iterations; never introduce a device transfer on each scalar stamp. For small
-circuits and irregular sparse matrices CPU may outperform an accelerator.
-Benchmark assembly, transfers, factorization and total solve time before
-selecting a hardware backend.
+## Asynchronous execution
 
-## Implementation roadmap
+![Synchronous calls wait individually; asynchronous calls queue ordered work and synchronize at the result boundary](docs/diagrams/execution.svg)
 
-1. **Portable CPU vertical slice (implemented).** CPU handles, runtime
-   ownership, synchronous Run, descriptors, frozen typed dispatch, borrowed
-   host views and production vector operations with portable CPU kernels.
-   No native dependencies.
-2. **Dense and sparse numerical primitives.** Add host matrix adapters, GEMV,
-   GEMM, CSR/CSC SpMV and pivoted LU/solve; add complex128 for AC workloads.
-   Introduce factorization handles and symbolic/numeric separation when needed.
-3. **Memory and acceleration.** Add owned buffers, explicit transfers, device
-   allocator contracts, then optional accelerated CPU BLAS and CUDA providers.
-   Native builds remain opt-in; default go test ./... requires no accelerator.
-4. **Streams, profiling and batching.** Add completion events, safe async buffer
-   retention, kernel timing, execution plans, and memory pooling if justified.
-5. **Additional backends.** Add ROCm/other providers only against concrete use
-   cases and shared conformance tests.
+A stream is an ordered queue associated with an execution binding.
+The root runtime manages streams through backend-independent contracts;
+each backend must explicitly provide a stream factory.
+Asynchronous calls submit operations to a stream; success at submission
+does not by itself guarantee completion. Independent host work can run
+while submitted work is pending.
 
-Conformance tests compare each implementation against the portable CPU
-reference with documented tolerances, including empty inputs, strided data,
-non-finite values, singular systems and aliasing. Benchmark dispatch overhead
-and allocations separately from kernel throughput and end-to-end workloads.
-Numerical determinism may restrict candidate selection; bitwise equality
-across devices is not assumed. Race tests cover registry publication and
-independent executions. Use standard-library implementations until native
-acceleration demonstrates a benefit.
+| API | Meaning |
+| --- | --- |
+| `exec.NewStream(ctx)` | Create an execution queue for a supported backend. |
+| `ops.AXPYAsync(ctx, s, ...)` | Submit a typed operation to the queue. |
+| `s.Record(ctx)` | Record an event after previously submitted operations. |
+| `s.WaitEvent(ctx, event)` | Order later operations after an event, without a host-side wait for its completion. |
+| `event.Ready()` | Poll completion and observe deferred errors. |
+| `event.Wait(ctx)` | Wait for the event from the host. |
+| `s.Synchronize(ctx)` | Wait at the stream's completion boundary. |
+| `Close()` | Release the stream or event resource. |
+
+Operations submitted to one stream execute in order. Separate streams
+on the same opened device have no implicit ordering; use events to express dependencies. Concurrency
+and overlap across streams depend on the backend, dependencies and hardware.
+
+Cancellation of a wait does not cancel already accepted work. Errors may
+be returned immediately when submitting a command or later when observing
+completion. Always check both. In particular, CPU queues retain execution
+errors and skip later work after a failure.
+
+### Asynchronous CPU
+
+The CPU backend implements the same queue abstraction using native Go.
+Continuing the synchronous CPU example:
+
+~~~go
+s := must(exec.NewStream(ctx))
+defer func() { check(s.Close()) }()
+
+check(ops.ScaleAsync(ctx, s, y, 0.5))
+check(ops.AXPYAsync(ctx, s, y, x, 1))
+
+// Independent host work can be done here.
+check(s.Synchronize(ctx))
+fmt.Println(data) // [7 14 21]
+~~~
+
+Do not access the affected elements of `data` until the queue has completed.
+
+### Asynchronous CUDA: device-resident scalar pipeline
+
+![CUDA pipeline with explicit upload, AXPY, dot product, event dependency, scalar-driven scale and download](docs/diagrams/scalar-pipeline.svg)
+
+The example below demonstrates the key advantage for numerical algorithms:
+the result of a reduction is itself a device operand, so another kernel can
+consume it without copying a scalar to the CPU and forcing an intermediate
+host synchronization.
+
+~~~go
+ctx := context.Background()
+rt := must(compute.New(ctx,
+    compute.Options{}.WithBackend(cuda.New()),
+    compute.Options{}.WithKernels(cuda.Kernels()),
+))
+defer func() { check(rt.Close()) }()
+
+dev := must(rt.Open(ctx, device.ID{Kind: device.KindCUDA, Driver: "nvidia"}))
+exec := must(rt.Execution(dev))
+
+xb := must(exec.Allocate(ctx, 3*8))
+defer func() { check(xb.Close()) }()
+yb := must(exec.Allocate(ctx, 3*8))
+defer func() { check(yb.Close()) }()
+db := must(exec.Allocate(ctx, 8))
+defer func() { check(db.Close()) }()
+
+x := must(view.NewBufferVector[float64](xb, 3))
+y := must(view.NewBufferVector[float64](yb, 3))
+dot := must(view.NewBufferVector[float64](db, 1))
+
+a := must(exec.NewStream(ctx))
+defer func() { check(a.Close()) }()
+b := must(exec.NewStream(ctx))
+defer func() { check(b.Close()) }()
+
+ops := vector.Float64()
+check(transfer.UploadAsync(ctx, a, x, []float64{1, 2, 3}))
+check(transfer.UploadAsync(ctx, a, y, []float64{10, 20, 30}))
+check(ops.AXPYAsync(ctx, a, y, x, 2))
+check(ops.DotAsync(ctx, a, x, y, dot))
+
+// Stream B must wait for the dot product generated by stream A.
+ready := must(a.Record(ctx))
+defer func() { check(ready.Close()) }()
+check(b.WaitEvent(ctx, ready))
+check(ops.ScaleByScalarAsync(ctx, b, y, dot))
+
+result := make([]float64, 3)
+check(transfer.DownloadAsync(ctx, b, result, y))
+check(b.Synchronize(ctx))
+fmt.Println(result) // [2016 4032 6048]
+~~~
+
+Runnable example: [main.go](docs/examples/async_cuda/main.go).
+
+~~~bash
+go run ./compute/docs/examples/async_cuda
+~~~
+
+CUDA uses native streams, events and pinned host staging for asynchronous
+transfers. Staging is allocated per transfer. Dot results use input precision;
+norm results use float64. Asynchronous reductions use a one-element view for
+the result, and CUDA asynchronous Norm2 completes its reduction on the GPU. An upload snapshots the host source; a download destination can
+be read only after the relevant host completion boundary has published the
+data. Synchronizing the downloading stream, as above, is sufficient. A
+device-side event dependency alone does not publish a downloaded Go slice.
+
+One stream is sufficient when all kernels depend directly on one another.
+The two-stream example illustrates dependency management; it does not imply
+that dependent kernels can run concurrently. Independent numerical work
+can use additional streams where beneficial.
+
+## Backend capabilities
+
+| Capability | Native Go CPU | NVIDIA CUDA |
+| --- | --- | --- |
+| Device storage | Host memory | CUDA device buffers |
+| Vector arithmetic and updates | FP32, FP64, complex64, complex128 | FP32, FP64 |
+| Dot, conjugate dot, Euclidean norm | Supported | Supported for real types |
+| Device-resident scalar operations | Host-resident scalar views | Device-resident scalar views |
+| Synchronous execution | Yes | Yes |
+| Asynchronous streams and events | Go queues | Native CUDA streams and events |
+| Parallelism | Automatic workers for eligible vector kernels | GPU thread blocks and grids |
+
+The CPU backend bounds the worker count by `GOMAXPROCS` and the input size;
+small vectors use serial execution. CPU reductions currently use serial
+implementations. See [vector operations](ops/vector/README.md) for precise
+operation and type coverage.
+
+The CUDA backend uses the driver API with embedded PTX modules, selected
+according to the actual GPU and driver capabilities:
+
+| PTX module | Minimum target | Driver API requirement |
+| --- | --- | --- |
+| Portable baseline (PTX 6.0) | SM 5.0 | CUDA 9.0 |
+| Optimized warp reductions (PTX 7.0) | SM 6.0 | CUDA 11.0 |
+
+The runtime selects the compatible module; applications do not hardcode a
+specific GPU architecture. `cuda.NewPortable()` requests the baseline path.
+The native implementation currently targets Linux amd64 with cgo and a
+working NVIDIA driver; the CUDA toolkit is not required to compile these
+embedded kernels. The CUDA backend is unavailable on unsupported builds.
+See [CUDA backend documentation](backend/cuda/README.md) for the exact
+requirements, kernel selection and diagnostics.
+
+The current implemented numerical kernel surface is primarily vectors.
+Matrix and sparse views provide storage/layout descriptions, but dense
+and sparse linear algebra kernels, additional accelerators and higher-level
+solvers are not yet part of the implemented backend.
+
+## Benchmarks
+
+Measurements on a single physical machine, using the real NVIDIA driver
+and the native Go CPU backend. These are measured results rather than
+theoretical hardware estimates.
+
+| Environment | Configuration |
+| --- | --- |
+| CPU | AMD Ryzen 7 8700F, 8 cores / 16 logical CPUs |
+| GPU | NVIDIA Quadro P2000, 5 GiB VRAM, SM 6.1 |
+| NVIDIA driver | 580.196.11 |
+| Go | go1.24.0, linux/amd64 |
+| GOMAXPROCS | 16 |
+| Samples | 3 runs, 100 ms minimum per benchmark case |
+
+Each latency in the following tables is the median of the three reported
+samples (`ns/op` converted to µs). Smaller values are better. Results
+depend on the workload, driver, hardware, precision, data placement and
+host scheduling; they are not universal crossover thresholds.
+
+[Full benchmark output, including allocations and logical throughput](docs/benchmarks/results.txt).
+
+### Vector update: AXPY
+
+`y = y + αx`, with the same input length and numerical precision for all
+backends. Time in **µs/op**.
+
+| Precision | Elements | CPU (1 worker) | CPU (auto) | CUDA resident | CUDA + transfers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| FP32 | 1,024 | 0.812 | **0.804** | 7.835 | 30.028 |
+| FP32 | 1,048,576 | 425.547 | **109.529** | 120.681 | 2,243.690 |
+| FP32 | 8,388,608 | 3,491.728 | 1,678.783 | **847.456** | 16,325.093 |
+| FP64 | 1,024 | 0.819 | **0.811** | 6.429 | 28.382 |
+| FP64 | 1,048,576 | 444.855 | **122.137** | 231.233 | 4,251.459 |
+| FP64 | 8,388,608 | 4,526.541 | 3,781.460 | **1,751.836** | 32,362.946 |
+
+- **CPU1:** registers kernels with exactly one worker.
+- **CPUAuto:** registers the default parallel-capable CPU kernels.
+- **CUDAResident:** both inputs are already on the GPU; each timed call
+  completes before the next iteration.
+- **CUDATransfer:** uploads both input vectors, executes the operation and
+  downloads the updated destination on every timed iteration.
+
+On this machine, CPU dispatch is faster for small vectors; for the
+largest measured vector, resident CUDA is about **1.98× faster for FP32**
+and **2.16× faster for FP64** than the automatic CPU backend. Repeating
+host/device transfers eliminates those gains.
+
+### Reductions: dot product and Euclidean norm
+
+FP64, time in **µs/op**. The CPU reduction implementation is serial,
+so the speedups in this table are relative to that implementation, not
+to an optimized multi-core reduction library.
+
+| Operation | Elements | CPU | CUDA resident | CUDA + transfers |
+| --- | ---: | ---: | ---: | ---: |
+| Dot | 65,536 | 159.450 | **43.191** | 265.735 |
+| Dot | 1,048,576 | 2,521.163 | **180.129** | 2,866.510 |
+| Norm2 | 65,536 | 201.833 | **115.482** | 229.340 |
+| Norm2 | 1,048,576 | 3,282.446 | **675.987** | 2,039.824 |
+
+Resident CUDA dot product is about **14.0× faster** at 1,048,576 elements.
+Even in the resident mode, the synchronous reduction returns a host scalar
+and includes its readback. The transfer mode also includes vector uploads.
+An asynchronous device-scalar pipeline avoids that intermediate readback.
+
+### Stream batching
+
+Repeated CUDA vector scaling with resident buffers. Compare blocking
+calls with a batch of asynchronous submissions followed by one
+synchronization. Both modes complete the same number of operations.
+Elapsed time is divided by the batch size; the following values are
+**µs/kernel**, not µs/batch.
+
+| Elements | Batch | Blocking | Asynchronous | Speedup |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 1 | 6.765 | 6.374 | 1.06× |
+| 1,024 | 32 | 6.916 | 2.301 | 3.01× |
+| 1,024 | 128 | 6.609 | 2.165 | 3.05× |
+| 1,048,576 | 1 | 155.086 | 153.484 | 1.01× |
+| 1,048,576 | 32 | 158.689 | 147.461 | 1.08× |
+| 1,048,576 | 128 | 159.352 | 144.680 | 1.10× |
+
+Batching reduces repeated launch/synchronization overhead. It is most
+beneficial when kernels are short, and has less impact when the numerical
+work itself dominates latency. This is an ordered single-stream benchmark,
+not a measurement of concurrent execution across independent streams.
+
+### Measurement methodology
+
+- Setup, buffer allocation, initialization and correctness checks are
+  outside the timer; transfers are timed only in the designated transfer
+  scenarios, apart from the synchronous reduction scalar readback.
+- CPUAuto uses the default worker policy rather than forcing all logical
+  CPUs to participate in every kernel. The input size limits parallel work.
+- The reported latency includes the public API/dispatch and completion
+  overhead, not just device-side kernel execution time.
+- The Go benchmark's `MB/s` is logical operation throughput using the
+  declared byte count, not measured DRAM or PCIe bus bandwidth.
+- `B/op` and `allocs/op` describe Go allocations, not GPU memory usage.
+  For stream experiments these are per batch. Asynchronous submission can
+  increase host allocations even while improving completed-kernel throughput.
+
+### Reproduce
+
+From the repository root, require a physical CUDA device so an unavailable
+driver cannot silently turn GPU tests or benchmarks into skips.
+
+~~~bash
+export CUDA_REQUIRE_GPU=1
+
+# Native CPU vs CUDA, FP32 and FP64 AXPY.
+go test ./compute/backend/cuda -run '^$' \
+  -bench '^BenchmarkVectorBackends$/^(FP32|FP64)$/^AXPY$/^n=(1024|1048576|8388608)$/^(CPU1|CPUAuto|CUDAResident|CUDATransfer)$' \
+  -benchtime=100ms -count=3 -cpu=16
+
+# CPU vs CUDA reductions.
+go test ./compute/backend/cuda -run '^$' \
+  -bench '^BenchmarkReductionBackends$/^FP64$/^(Dot|Norm2)$/^n=(65536|1048576)$/^(CPU|CUDAResident|CUDATransfer)$' \
+  -benchtime=100ms -count=3 -cpu=16
+
+# Blocking calls vs stream batching.
+go test ./compute/backend/cuda -run '^$' \
+  -bench '^BenchmarkCUDAStreamBatch$' \
+  -benchtime=100ms -count=3 -cpu=16
+~~~
+
+Use a longer `-benchtime`, more repetitions and a quiet system for
+performance-regression investigations. The benchmark suite also includes
+additional operations and sizes beyond the selected cases reported here.
+
+## Build and test
+
+From the repository root:
+
+~~~bash
+# Unit and integration tests.
+go test ./...
+
+# Race detector, including CPU queues and lifecycle.
+go test -race ./...
+
+# CPU-only build with CUDA native support disabled.
+CGO_ENABLED=0 go test ./...
+
+# Explicit real-GPU checks, including PTX module loading.
+CUDA_REQUIRE_GPU=1 CUDA_CACHE_DISABLE=1 go test -count=1 ./compute/backend/cuda
+~~~
+
+Read more about [backend contracts](backend/README.md),
+[dispatch](dispatch/README.md), [descriptors](descriptor/README.md),
+[memory](memory/README.md), [views](view/README.md),
+[streams and events](stream/README.md), and
+[vector operations](ops/vector/README.md).

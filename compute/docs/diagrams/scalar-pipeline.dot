@@ -1,0 +1,20 @@
+digraph scalar_pipeline {
+  graph [rankdir=LR,bgcolor="#F8FAFC",pad=0.25,nodesep=0.3,ranksep=0.35];
+  node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=12,fillcolor="#FFFFFF",color="#CBD5E1",fontcolor="#0F172A",margin="0.15,0.11"];
+  edge [fontname="DejaVu Sans",fontsize=10,color="#64748B",fontcolor="#475569",arrowsize=0.7];
+  input [label="Host input\nx, y",fillcolor="#DBEAFE",color="#3B82F6"];
+  output [label="Host result\ny",fillcolor="#DBEAFE",color="#3B82F6"];
+  subgraph cluster_device {
+    label="GPU memory and execution"; fontname="DejaVu Sans"; fontsize=13; color="#16A34A"; style="rounded,filled"; fillcolor="#F0FDF4";
+    axpy [label="Stream A\nAXPY(x, y)",fillcolor="#DCFCE7"];
+    dot [label="Stream A\nDot(x, y)",fillcolor="#DCFCE7"];
+    scalar [label="One-element buffer\nDevice scalar",shape=cylinder,fillcolor="#EDE9FE",color="#8B5CF6"];
+    scale [label="Stream B\nScaleByScalar(y)",fillcolor="#DCFCE7"];
+    axpy -> dot [label="ordered"];
+    dot -> scalar [label="write"];
+    scalar -> scale [label="read"];
+    dot -> scale [style=dashed,color="#B45309",fontcolor="#92400E",label="Record / WaitEvent",constraint=false];
+  }
+  input -> axpy [label="upload",color="#2563EB"];
+  scale -> output [label="download",color="#2563EB"];
+}

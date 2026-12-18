@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="434" viewBox="0 0 1000 434" role="img" aria-labelledby="title description">
+  <title id="title">Synchronous execution versus asynchronous streams</title>
+  <desc id="description">Synchronous calls wait for each kernel. An asynchronous stream submits three ordered kernels, and the calling goroutine waits once when results are needed. Time is illustrative, not benchmark data.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#64748b"/></marker>
+    <style>
+      text {font-family:DejaVu Sans,Arial,sans-serif;fill:#0f172a;font-size:15px}
+      .header{font-weight:bold;font-size:19px}
+      .lane{font-weight:bold;font-size:14px;fill:#475569}
+      .white{fill:white;font-size:14px;font-weight:bold}
+      .note{fill:#475569;font-size:13px}
+      .submit{fill:#2563eb}
+      .kernel{fill:#16865f}
+      .wait{fill:#e2e8f0;stroke:#94a3b8;stroke-dasharray:4 4}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="432" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <g transform="translate(22,20)">
+    <text class="header" x="0" y="20">Synchronous: wait after each operation</text>
+    <text class="lane" x="0" y="69">Caller</text><text class="lane" x="0" y="121">Backend</text>
+    <rect class="submit" x="108" y="44" width="94" height="36" rx="5"/><text class="white" x="155" y="67" text-anchor="middle">AXPY</text>
+    <rect class="wait" x="202" y="44" width="175" height="36" rx="5"/><text x="290" y="67" text-anchor="middle">Wait</text>
+    <rect class="submit" x="377" y="44" width="94" height="36" rx="5"/><text class="white" x="424" y="67" text-anchor="middle">Scale</text>
+    <rect class="wait" x="471" y="44" width="175" height="36" rx="5"/><text x="558" y="67" text-anchor="middle">Wait</text>
+    <rect class="submit" x="646" y="44" width="94" height="36" rx="5"/><text class="white" x="693" y="67" text-anchor="middle">Dot</text>
+    <rect class="wait" x="740" y="44" width="175" height="36" rx="5"/><text x="827" y="67" text-anchor="middle">Wait</text>
+    <rect class="kernel" x="202" y="96" width="175" height="36" rx="5"/><text class="white" x="290" y="119" text-anchor="middle">AXPY kernel</text>
+    <rect class="kernel" x="471" y="96" width="175" height="36" rx="5"/><text class="white" x="558" y="119" text-anchor="middle">Scale kernel</text>
+    <rect class="kernel" x="740" y="96" width="175" height="36" rx="5"/><text class="white" x="827" y="119" text-anchor="middle">Dot kernel</text>
+    <text class="note" x="108" y="155">Each call returns only after its result is available.</text>
+    <line x1="0" y1="172" x2="956" y2="172" stroke="#cbd5e1"/>
+  </g>
+  <g transform="translate(22,207)">
+    <text class="header" x="0" y="20">Asynchronous: ordered submission, one completion point</text>
+    <text class="lane" x="0" y="69">Caller</text><text class="lane" x="0" y="121">Stream</text>
+    <rect class="submit" x="108" y="44" width="90" height="36" rx="4"/><text class="white" x="153" y="67" text-anchor="middle">AXPY</text>
+    <rect class="submit" x="202" y="44" width="90" height="36" rx="4"/><text class="white" x="247" y="67" text-anchor="middle">Scale</text>
+    <rect class="submit" x="296" y="44" width="90" height="36" rx="4"/><text class="white" x="341" y="67" text-anchor="middle">Dot</text>
+    <rect x="390" y="44" width="259" height="36" rx="5" fill="#dbeafe" stroke="#93c5fd"/><text x="519" y="67" text-anchor="middle">Other host work</text>
+    <rect class="wait" x="649" y="44" width="78" height="36" rx="5"/><text x="688" y="67" text-anchor="middle">Wait</text>
+    <rect class="kernel" x="202" y="96" width="175" height="36" rx="5"/><text class="white" x="290" y="119" text-anchor="middle">AXPY kernel</text>
+    <rect class="kernel" x="377" y="96" width="175" height="36" rx="5"/><text class="white" x="464" y="119" text-anchor="middle">Scale kernel</text>
+    <rect class="kernel" x="552" y="96" width="175" height="36" rx="5"/><text class="white" x="639" y="119" text-anchor="middle">Dot kernel</text>
+    <line x1="727" y1="37" x2="727" y2="142" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <text x="744" y="120" font-size="13" fill="#92400e">Completion</text>
+    <text class="note" x="108" y="155">Operations in the same stream remain ordered; the caller can continue before they finish.</text>
+    <line x1="108" y1="181" x2="917" y2="181" stroke="#64748b" marker-end="url(#arrow)"/>
+    <text class="note" x="108" y="200">Illustrative time — not benchmark data</text>
+  </g>
+</svg>
