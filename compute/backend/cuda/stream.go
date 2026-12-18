@@ -11,11 +11,13 @@ import (
 // Native handles are borrowed only under the runtime's stream/event locks.
 // The device context outlives all of them.
 type nativeStream struct {
+	triangularStatus   uint64
 	reductionWorkspace uint64
 	dev                *Device
 	api                streamDriver
 	handle             uintptr
 	staged             []*stagedTransfer
+	pendingBytes       int
 }
 
 // NewStream creates a nonblocking CUDA stream in this exact opened context.
@@ -70,6 +72,7 @@ func (s *nativeStream) Synchronize() error {
 	}
 	cleanup := finishTransfers(s.staged, true)
 	s.staged = nil
+	s.pendingBytes = 0
 	return cleanup
 }
 func (s *nativeStream) Close() error {
@@ -80,6 +83,7 @@ func (s *nativeStream) Close() error {
 		s.dev.failedStaging = append(s.dev.failedStaging, s.staged...)
 		s.dev.mu.Unlock()
 		s.staged = nil
+		s.pendingBytes = 0
 	}
 	var freeErr error
 	if s.reductionWorkspace != 0 {
@@ -87,6 +91,12 @@ func (s *nativeStream) Close() error {
 		freeErr = s.dev.api.free(s.dev.handle, s.reductionWorkspace)
 		s.dev.mu.Unlock()
 		s.reductionWorkspace = 0
+	}
+	if s.triangularStatus != 0 {
+		s.dev.mu.Lock()
+		freeErr = errors.Join(freeErr, s.dev.api.free(s.dev.handle, s.triangularStatus))
+		s.dev.mu.Unlock()
+		s.triangularStatus = 0
 	}
 	return errors.Join(err, freeErr, s.api.destroyStream(s.dev.handle, s.handle))
 }

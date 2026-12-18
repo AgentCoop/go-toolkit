@@ -15,21 +15,22 @@ import (
 )
 
 // BenchmarkReductionBackends measures the current portable CPU reductions
-// (serial, irrespective of CPU worker setting) and synchronous CUDA reductions.
+// (serial and automatic workers) and synchronous CUDA reductions.
 // CUDAResident times the scalar return to host but not vector uploads.
 // CUDATransfer also includes all input uploads. Allocation and module warmup
 // are outside the timed interval. MB/s counts logical input data only.
 func BenchmarkReductionBackends(b *testing.B) {
+	serial, _ := benchmarkExecution(b, cpu.New(), cpu.KernelsWithWorkers(1), false)
 	host, _ := benchmarkExecution(b, cpu.New(), cpu.Kernels(), false)
 	gpu, reason := benchmarkExecution(b, New(), Kernels(), true)
 	if gpu == nil && os.Getenv("CUDA_REQUIRE_GPU") == "1" {
 		b.Fatalf("CUDA required: %s", reason)
 	}
-	benchmarkReductionPrecision(b, "FP32", vector.Float32(), host, gpu, reason)
-	benchmarkReductionPrecision(b, "FP64", vector.Float64(), host, gpu, reason)
+	benchmarkReductionPrecision(b, "FP32", vector.Float32(), serial, host, gpu, reason)
+	benchmarkReductionPrecision(b, "FP64", vector.Float64(), serial, host, gpu, reason)
 }
 
-func benchmarkReductionPrecision[T realNumber](b *testing.B, precision string, ops vector.Operations[T], host, gpu *compute.Execution, reason string) {
+func benchmarkReductionPrecision[T realNumber](b *testing.B, precision string, ops vector.Operations[T], serial, host, gpu *compute.Execution, reason string) {
 	for _, op := range []string{"Dot", "DotConj", "Norm1", "Norm2", "NormInf"} {
 		for _, n := range []int{16, 65536, 1 << 20, 1 << 23} {
 			for _, mode := range []struct {
@@ -37,7 +38,8 @@ func benchmarkReductionPrecision[T realNumber](b *testing.B, precision string, o
 				exec             *compute.Execution
 				device, transfer bool
 			}{
-				{"CPU", host, false, false},
+				{"CPU1", serial, false, false},
+				{"CPUAuto", host, false, false},
 				{"CUDAResident", gpu, true, false},
 				{"CUDATransfer", gpu, true, true},
 			} {

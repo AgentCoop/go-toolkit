@@ -154,13 +154,16 @@ func (v denseView[T]) IsColumnMajor() bool { return v.Valid() && v.desc.IsColumn
 // ValidateFor checks exact device ownership and runtime liveness before Run.
 // Calling it inside admitted work during shutdown is not needed.
 func (v denseView[T]) ValidateFor(exec *compute.Execution) error {
-	if err := validateFor(v.dev, exec); err != nil {
-		return err
+	if v.dev == nil {
+		return ErrInvalidView
+	}
+	if exec == nil || exec.Device() != v.dev {
+		return ErrDeviceMismatch
 	}
 	if v.buffer != nil {
 		return v.buffer.Validate()
 	}
-	return nil
+	return v.dev.Validate()
 }
 
 // Dense returns an arbitrary-rank view of the same storage and metadata.

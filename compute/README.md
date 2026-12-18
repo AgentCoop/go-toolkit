@@ -30,8 +30,11 @@ buffers. The solver explicitly chooses where its working data lives.
 
 | Package | Responsibility |
 | --- | --- |
-| [compute](.) | Runtime, device discovery and opening, execution bindings and stream lifecycle. |
+| [compute](.) | Runtime, device discovery and opening and individual closure, execution bindings and stream lifecycle. |
 | [ops/vector](ops/vector) | Typed vector operations: arithmetic, updates, reductions and scalar-dependent operations. |
+| [ops/linalg](ops/linalg) | Dense matrix products, rank updates and triangular solves. |
+| [ops/sparse](ops/sparse) | CSR storage, sparse vector and matrix products. |
+| [plan](plan) | Reusable host-side stream submission sequences. |
 | [ops/transfer](ops/transfer) | Explicit upload and download between host and device storage. |
 | [descriptor](descriptor) | Type, layout and operation metadata. |
 | [dispatch](dispatch) | Typed operation tokens and kernel selection. |
@@ -73,7 +76,10 @@ completed. Do not write host or device data concurrently with conflicting
 queued operations. Close streams and buffers before closing their runtime. A CUDA buffer close
 may synchronize other pending native work on its device.
 The runtime also closes its owned resources during shutdown, after rejecting
-new work and draining active work.
+new work and draining active work. Individual devices can be drained and closed
+with `dev.Close()` without shutting down the runtime or its other devices.
+Use `Runtime.Discover` for partial discovery results when optional providers
+fail; `Runtime.Devices` retains strict error handling.
 
 For iterative algorithms, allocate working storage once, upload initial
 data, perform repeated numerical operations where the data resides, and
@@ -130,7 +136,9 @@ fmt.Println(data, dot) // [12 24 36] 168
 
 `cpu.Kernels()` uses automatic worker selection for supported vector
 operations. Use `cpu.KernelsWithWorkers(1)` to register a serial CPU
-implementation for comparison or smaller workloads.
+worker policy for comparison or smaller workloads. Eligible contiguous real
+AXPY/Scale calls also use AVX2 or AVX-512F when supported.
+Use `cpu.PortableKernelsWithWorkers(1)` to disable SIMD.
 
 Runnable example (including imports and the asynchronous CPU continuation):
 [main.go](docs/examples/sync_cpu/main.go).
@@ -283,7 +291,8 @@ go run ./compute/docs/examples/async_cuda
 ~~~
 
 CUDA uses native streams, events and pinned host staging for asynchronous
-transfers. Staging is allocated per transfer. Dot results use input precision;
+transfers. Reusable staging and pending-transfer limits bound the caches and
+queue backlog. Dot results use input precision;
 norm results use float64. Asynchronous reductions use a one-element view for
 the result, and CUDA asynchronous Norm2 completes its reduction on the GPU. An upload snapshots the host source; a download destination can
 be read only after the relevant host completion boundary has published the
@@ -299,39 +308,114 @@ can use additional streams where beneficial.
 
 | Capability | Native Go CPU | NVIDIA CUDA |
 | --- | --- | --- |
-| Device storage | Host memory | CUDA device buffers |
-| Vector arithmetic and updates | FP32, FP64, complex64, complex128 | FP32, FP64 |
-| Dot, conjugate dot, Euclidean norm | Supported | Supported for real types |
-| Device-resident scalar operations | Host-resident scalar views | Device-resident scalar views |
-| Synchronous execution | Yes | Yes |
-| Asynchronous streams and events | Go queues | Native CUDA streams and events |
-| Parallelism | Automatic workers for eligible vector kernels | GPU thread blocks and grids |
+| Arithmetic, AXPY/AXPBY, Scale, Fill, Copy, Swap | FP32, FP64, complex64/128 | FP32, FP64 |
+| Dot, DotConj, Sum, Norm1/2/Inf | Parallel, real and complex | Parallel, real |
+| Min, Max, ArgMin, ArgMax | Real; synchronous | Real; synchronous |
+| Dense GEMV, GEMM, GER, SYRK, TRSV, TRSM | Real and complex | Real |
+| Canonical CSR SpMV, SpMM | Real and complex | Real; int32 structure |
+| Asynchronous streams and events | Bounded Go queues | Native CUDA streams/events |
+| SIMD | AVX2/AVX-512F for eligible real AXPY/Scale | GPU grid-stride kernels |
+| Reusable execution | Prepared operations and plans | Prepared operations, plans and restricted native graphs |
+| Storage | Borrowed Go slices | Owned buffers, bounded device and pinned-host caches |
 
-The CPU backend bounds the worker count by `GOMAXPROCS` and the input size;
-small vectors use serial execution. CPU reductions currently use serial
-implementations. See [vector operations](ops/vector/README.md) for precise
-operation and type coverage.
+CPU work is partitioned according to input size and the worker policy, with a
+shared extra-worker budget. Reductions merge partial results in a fixed order
+for a fixed policy, using scaled sums of squares for Norm2. Floating-point
+results can differ between precisions, backends and worker counts. Use
+`rt.ExecutionWithOptions(dev, compute.ExecutionOptions{Deterministic: true})`
+to require deterministic-eligible dispatch candidates.
 
-The CUDA backend uses the driver API with embedded PTX modules, selected
-according to the actual GPU and driver capabilities:
+The CUDA backend uses embedded PTX selected by actual GPU and driver capabilities:
 
 | PTX module | Minimum target | Driver API requirement |
 | --- | --- | --- |
 | Portable baseline (PTX 6.0) | SM 5.0 | CUDA 9.0 |
 | Optimized warp reductions (PTX 7.0) | SM 6.0 | CUDA 11.0 |
 
-The runtime selects the compatible module; applications do not hardcode a
-specific GPU architecture. `cuda.NewPortable()` requests the baseline path.
-The native implementation currently targets Linux amd64 with cgo and a
-working NVIDIA driver; the CUDA toolkit is not required to compile these
-embedded kernels. The CUDA backend is unavailable on unsupported builds.
-See [CUDA backend documentation](backend/cuda/README.md) for the exact
-requirements, kernel selection and diagnostics.
+Applications do not hardcode a GPU architecture. `cuda.NewPortable()` requests
+the baseline path. Native CUDA currently targets Linux amd64 with cgo and a
+working NVIDIA driver; the toolkit is not required for normal builds.
+See [CUDA backend documentation](backend/cuda/README.md).
 
-The current implemented numerical kernel surface is primarily vectors.
-Matrix and sparse views provide storage/layout descriptions, but dense
-and sparse linear algebra kernels, additional accelerators and higher-level
-solvers are not yet part of the implemented backend.
+### Dense and sparse algebra
+
+Use the same execution binding for matrix operations, e.g.:
+
+~~~go
+a := must(view.NewMatrix(dev, []float64{1, 2, 3, 4}, 2, 2))
+x := must(view.NewVector(dev, []float64{2, 3}))
+out := []float64{0, 0}
+y := must(view.NewVector(dev, out))
+check(linalg.Float64().GEMV(ctx, exec, y, a, x, 1, 0))
+// out = [8, 18]
+~~~
+
+This example uses CPU host storage. On CUDA, construct matrix views over
+allocated device buffers. The same GEMV operation works on those views.
+GEMM computes `C = alpha*A*B + beta*C`; SYRK updates the full matrix
+using the transpose (not a conjugate transpose). TRSV and TRSM solve
+triangular systems in place and detect zero non-unit diagonals.
+CSR matrices use canonical, sorted, unique column indices within each row.
+Use `sparse.Host` to adapt a host CSR view or `sparse.NewDeviceCSR` to upload
+the structure and values; close device CSR storage when finished.
+
+These are functional reference kernels, not tiled vendor BLAS implementations.
+Higher-level factorizations, iterative solvers and automatic kernel fusion
+are outside this layer.
+
+### Prepared operations and repeated execution
+
+Prepare operands and resolve a kernel once, then reuse it with varying
+coefficients. The call still validates live operands.
+
+~~~go
+ops := vector.Float64()
+axpy := must(ops.PrepareAXPY(ctx, exec, y, x))
+scale := must(ops.PrepareScale(ctx, exec, y))
+p := must(plan.New(exec,
+    func(ctx context.Context, s *compute.Stream) error {
+        return axpy.Submit(ctx, s, 2)
+    },
+    func(ctx context.Context, s *compute.Stream) error {
+        return scale.Submit(ctx, s, 0.5)
+    },
+))
+s := must(exec.NewStream(ctx))
+defer func() { check(s.Close()) }()
+check(p.Submit(ctx, s))
+check(s.Synchronize(ctx))
+~~~
+
+A plan replays submissions on the host. A native CUDA graph can instead
+capture fixed AXPY/Scale kernels with fixed resident operands and coefficients:
+
+~~~go
+g := must(cuda.PrepareVectorGraph(ctx, exec,
+    cuda.GraphAXPY(y, x, 2.0),
+    cuda.GraphScale(y, 0.5),
+))
+defer func() { check(g.Close()) }()
+check(g.Launch(ctx, s))
+check(s.Synchronize(ctx))
+~~~
+
+Graph preparation requires the optional CUDA driver graph APIs. Capture is
+restricted to these operators, not arbitrary callbacks, transfers or
+data-dependent execution. Keep borrowed operand buffers alive. Graph and
+plan submission do not implicitly wait for completion.
+
+### Memory and submission limits
+
+`cuda.NewWithMemoryOptions` configures reusable device and pinned memory
+caches and pending staging high-water marks. Default cache limits are 64 MiB
+(device) and 32 MiB (pinned), with 64 MiB or 1024 pending transfers per stream.
+These limits bound retained cache/backlog, not total live GPU allocations.
+Inspect and release caches via `exec.MemoryStats(ctx)` and
+`exec.TrimMemory(ctx)`. CPU queues have configurable capacity through
+`cpu.NewWithQueueCapacity`; cancellable admission and queue stats are
+available through the stream contracts. CUDA synchronous operations submit
+to a private stream; host admission and resource retirement still use
+device locking, and buffer retirement may synchronize the entire context.
 
 ## Benchmarks
 
@@ -357,69 +441,65 @@ host scheduling; they are not universal crossover thresholds.
 
 ### Vector update: AXPY
 
-`y = y + αx`, with the same input length and numerical precision for all
-backends. Time in **µs/op**.
+`y = y + αx`. Latency in **µs/op**.
 
-| Precision | Elements | CPU (1 worker) | CPU (auto) | CUDA resident | CUDA + transfers |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| FP32 | 1,024 | 0.812 | **0.804** | 7.835 | 30.028 |
-| FP32 | 1,048,576 | 425.547 | **109.529** | 120.681 | 2,243.690 |
-| FP32 | 8,388,608 | 3,491.728 | 1,678.783 | **847.456** | 16,325.093 |
-| FP64 | 1,024 | 0.819 | **0.811** | 6.429 | 28.382 |
-| FP64 | 1,048,576 | 444.855 | **122.137** | 231.233 | 4,251.459 |
-| FP64 | 8,388,608 | 4,526.541 | 3,781.460 | **1,751.836** | 32,362.946 |
+| Precision | Elements | Portable CPU1 | CPU1 | CPUAuto | CUDA resident | CUDA + transfers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FP32 | 16 | **0.332** | 0.353 | 0.360 | 7.386 | 27.116 |
+| FP32 | 1,024 | 0.764 | 0.362 | **0.358** | 7.721 | 33.161 |
+| FP32 | 1,048,576 | 429.880 | 76.313 | **37.785** | 118.524 | 2176.701 |
+| FP32 | 8,388,608 | 3525.123 | 1696.952 | 1658.769 | **853.259** | 16294.176 |
+| FP64 | 16 | **0.332** | 0.359 | 0.363 | 6.255 | 23.576 |
+| FP64 | 1,024 | 0.778 | 0.403 | **0.400** | 6.130 | 28.937 |
+| FP64 | 1,048,576 | 461.279 | 266.341 | **71.059** | 222.381 | 4215.937 |
+| FP64 | 8,388,608 | 4131.287 | 3710.564 | 3732.586 | **1681.411** | 32304.882 |
 
-- **CPU1:** registers kernels with exactly one worker.
-- **CPUAuto:** registers the default parallel-capable CPU kernels.
-- **CUDAResident:** both inputs are already on the GPU; each timed call
-  completes before the next iteration.
-- **CUDATransfer:** uploads both input vectors, executes the operation and
-  downloads the updated destination on every timed iteration.
-
-On this machine, CPU dispatch is faster for small vectors; for the
-largest measured vector, resident CUDA is about **1.98× faster for FP32**
-and **2.16× faster for FP64** than the automatic CPU backend. Repeating
-host/device transfers eliminates those gains.
+- **CPUPortable1:** one worker, SIMD disabled.
+- **CPU1:** one worker, SIMD eligible.
+- **CPUAuto:** default worker policy and SIMD eligibility.
+- **CUDAResident:** inputs are already on GPU; each call completes before the next.
+- **CUDATransfer:** uploads both vectors, executes and downloads on each iteration.
 
 ### Reductions: dot product and Euclidean norm
 
-FP64, time in **µs/op**. The CPU reduction implementation is serial,
-so the speedups in this table are relative to that implementation, not
-to an optimized multi-core reduction library.
+FP64 latency in **µs/op**.
 
-| Operation | Elements | CPU | CUDA resident | CUDA + transfers |
-| --- | ---: | ---: | ---: | ---: |
-| Dot | 65,536 | 159.450 | **43.191** | 265.735 |
-| Dot | 1,048,576 | 2,521.163 | **180.129** | 2,866.510 |
-| Norm2 | 65,536 | 201.833 | **115.482** | 229.340 |
-| Norm2 | 1,048,576 | 3,282.446 | **675.987** | 2,039.824 |
+| Operation | Elements | CPU1 | CPUAuto | CUDA resident | CUDA + transfers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dot | 65,536 | 41.004 | 51.530 | **34.851** | 248.023 |
+| Dot | 1,048,576 | 642.762 | **119.210** | 154.871 | 2858.589 |
+| Norm2 | 65,536 | 202.658 | 164.706 | **99.328** | 207.123 |
+| Norm2 | 1,048,576 | 3253.022 | **543.796** | 631.331 | 1957.957 |
 
-Resident CUDA dot product is about **14.0× faster** at 1,048,576 elements.
-Even in the resident mode, the synchronous reduction returns a host scalar
-and includes its readback. The transfer mode also includes vector uploads.
-An asynchronous device-scalar pipeline avoids that intermediate readback.
+At 1,048,576 elements, CPUAuto Dot is 21.15× faster and Norm2 is 6.04× faster than the previous serial CPU measurements. This is a comparison between benchmark runs, not a controlled microarchitectural experiment. The synchronous CUDA reduction includes host scalar readback.
 
 ### Stream batching
 
-Repeated CUDA vector scaling with resident buffers. Compare blocking
-calls with a batch of asynchronous submissions followed by one
-synchronization. Both modes complete the same number of operations.
-Elapsed time is divided by the batch size; the following values are
-**µs/kernel**, not µs/batch.
+Repeated resident vector scaling; latency in **µs/kernel**, not per batch.
 
 | Elements | Batch | Blocking | Asynchronous | Speedup |
 | ---: | ---: | ---: | ---: | ---: |
-| 1,024 | 1 | 6.765 | 6.374 | 1.06× |
-| 1,024 | 32 | 6.916 | 2.301 | 3.01× |
-| 1,024 | 128 | 6.609 | 2.165 | 3.05× |
-| 1,048,576 | 1 | 155.086 | 153.484 | 1.01× |
-| 1,048,576 | 32 | 158.689 | 147.461 | 1.08× |
-| 1,048,576 | 128 | 159.352 | 144.680 | 1.10× |
+| 1,024 | 1 | 5.918 | 6.156 | 0.96× |
+| 1,024 | 32 | 6.106 | 2.067 | 2.95× |
+| 1,024 | 128 | 5.974 | 1.946 | 3.07× |
+| 1,048,576 | 1 | 152.984 | 153.329 | 1.00× |
+| 1,048,576 | 32 | 152.883 | 143.194 | 1.07× |
+| 1,048,576 | 128 | 154.741 | 143.701 | 1.08× |
 
-Batching reduces repeated launch/synchronization overhead. It is most
-beneficial when kernels are short, and has less impact when the numerical
-work itself dominates latency. This is an ordered single-stream benchmark,
-not a measurement of concurrent execution across independent streams.
+Batching reduces repeated synchronization overhead; it is most effective for short kernels. This benchmark uses one ordered stream, not concurrent streams.
+
+[Previous benchmark results](docs/benchmarks/before-refactor.txt) are retained for comparison.
+
+### Prepared submissions and graph replay
+
+FP64 Scale, 32 kernels per completed batch. Capture and preparation are outside the timer.
+
+| Elements | Async µs/kernel | Prepared µs/kernel | Graph µs/kernel | Async / prepared / graph allocs per batch |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 2.369 | 1.789 | 1.086 | 224 / 128 / 2 |
+| 1,048,576 | 152.423 | 156.289 | 157.377 | 224 / 128 / 2 |
+
+Prepared submission bypasses repeated dispatch resolution; graph replay replaces the batch of host submissions with one native launch. Large kernels remain dominated by GPU execution.
 
 ### Measurement methodology
 
@@ -446,18 +526,22 @@ export CUDA_REQUIRE_GPU=1
 
 # Native CPU vs CUDA, FP32 and FP64 AXPY.
 go test ./compute/backend/cuda -run '^$' \
-  -bench '^BenchmarkVectorBackends$/^(FP32|FP64)$/^AXPY$/^n=(1024|1048576|8388608)$/^(CPU1|CPUAuto|CUDAResident|CUDATransfer)$' \
+  -bench '^BenchmarkVectorBackends$/^(FP32|FP64)$/^AXPY$/^n=(16|1024|1048576|8388608)$/^(CPUPortable1|CPU1|CPUAuto|CUDAResident|CUDATransfer)$' \
   -benchtime=100ms -count=3 -cpu=16
 
 # CPU vs CUDA reductions.
 go test ./compute/backend/cuda -run '^$' \
-  -bench '^BenchmarkReductionBackends$/^FP64$/^(Dot|Norm2)$/^n=(65536|1048576)$/^(CPU|CUDAResident|CUDATransfer)$' \
+  -bench '^BenchmarkReductionBackends$/^FP64$/^(Dot|Norm2)$/^n=(65536|1048576)$/^(CPU1|CPUAuto|CUDAResident|CUDATransfer)$' \
   -benchtime=100ms -count=3 -cpu=16
 
 # Blocking calls vs stream batching.
 go test ./compute/backend/cuda -run '^$' \
   -bench '^BenchmarkCUDAStreamBatch$' \
   -benchtime=100ms -count=3 -cpu=16
+
+# Prepared submissions versus native graph replay.
+CUDA_REQUIRE_GRAPH=1 go test ./compute/backend/cuda -run '^$' \
+  -bench '^BenchmarkCUDAGraph$' -benchtime=100ms -count=3 -cpu=16
 ~~~
 
 Use a longer `-benchtime`, more repetitions and a quiet system for
@@ -478,8 +562,8 @@ go test -race ./...
 # CPU-only build with CUDA native support disabled.
 CGO_ENABLED=0 go test ./...
 
-# Explicit real-GPU checks, including PTX module loading.
-CUDA_REQUIRE_GPU=1 CUDA_CACHE_DISABLE=1 go test -count=1 ./compute/backend/cuda
+# Explicit real-GPU checks, including PTX module loading and optional graph capture.
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_GRAPH=1 CUDA_CACHE_DISABLE=1 go test -count=1 ./compute/backend/cuda
 ~~~
 
 Read more about [backend contracts](backend/README.md),

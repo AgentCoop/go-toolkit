@@ -560,3 +560,62 @@ func BenchmarkExecutionRun(b *testing.B) {
 		}
 	}
 }
+
+func TestIndividualDeviceClose(t *testing.T) {
+	r := newRuntime(t, cpu.New())
+	d, e := openExecution(t, r, cpuID)
+	_, other := openExecution(t, r, cpuID)
+	gate, release := releaseChannel(t)
+	started := make(chan struct{})
+	active := make(chan error, 1)
+	go func() {
+		active <- e.Run(ctx, func(context.Context, compute.KernelContext) error { close(started); <-gate; return nil })
+	}()
+	receive(t, started)
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	deadline := time.Now().Add(time.Second)
+	for d.Validate() == nil {
+		if time.Now().After(deadline) {
+			t.Fatal("device not closing")
+		}
+		runtime.Gosched()
+	}
+	expectError(t, e.Run(ctx, func(context.Context, compute.KernelContext) error { return nil }), compute.ErrClosed)
+	if err := other.Run(ctx, func(context.Context, compute.KernelContext) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-closed:
+		t.Fatal("device closed while work active")
+	default:
+	}
+	release()
+	if err := receive(t, active); err != nil {
+		t.Fatal(err)
+	}
+	if err := receive(t, closed); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestPartialDiscovery(t *testing.T) {
+	bad := &fakeProvider{name: "missing", kind: device.KindCUDA, discover: func(context.Context) ([]device.Info, error) { return nil, backend.ErrUnavailable }}
+	r, err := compute.New(ctx, compute.Options{}.WithBackend(cpu.New()), compute.Options{}.WithBackend(bad))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	_, err = r.Devices(ctx)
+	expectError(t, err, backend.ErrUnavailable)
+	report, err := r.Discover(ctx)
+	if err != nil || len(report.Devices) != 1 || len(report.Failures) != 1 {
+		t.Fatalf("%+v %v", report, err)
+	}
+	expectError(t, report.Failures[0].Err, backend.ErrUnavailable)
+}

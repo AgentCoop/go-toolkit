@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"go-toolkit/compute"
-	"go-toolkit/compute/descriptor"
 	"go-toolkit/compute/dispatch"
 	"go-toolkit/compute/view"
 )
@@ -22,14 +21,9 @@ func validateScalar[T Number](exec *compute.Execution, v view.Vector[T]) error {
 	return nil
 }
 
-func submitScalar[F any](ctx context.Context, s *compute.Stream, op dispatch.Operation[F], invoke func(context.Context, compute.KernelContext, F) error, operands ...descriptor.Descriptor) error {
+func submitScalar[F any](ctx context.Context, s *compute.Stream, op dispatch.Operation[F], invoke func(context.Context, compute.KernelContext, F) error, operands ...dispatch.VectorOperand) error {
 	exec := s.Execution()
-	req := dispatch.Request{Device: exec.Device().Info(), Operands: operands}
-	key, err := req.Key()
-	if err != nil {
-		return err
-	}
-	fn, err := dispatch.Resolve(exec.Dispatcher(), op, key, req)
+	fn, err := dispatch.ResolveVector(exec.Dispatcher(), op, exec.Device().Info(), exec.Options().Deterministic, operands...)
 	if err != nil {
 		return err
 	}
@@ -56,7 +50,7 @@ func (o Operations[T]) dotAsync(ctx context.Context, s *compute.Stream, op dispa
 	}
 	return submitScalar(ctx, s, op, func(c context.Context, k compute.KernelContext, f DotIntoKernel[T]) error {
 		return f(c, k, x, y, result)
-	}, x.Descriptor(), y.Descriptor(), result.Descriptor())
+	}, vectorOperand(x), vectorOperand(y), vectorOperand(result))
 }
 
 // Norm1Async writes the L1 norm into a float64 scalar view.
@@ -81,7 +75,7 @@ func (o Operations[T]) normAsync(ctx context.Context, s *compute.Stream, op disp
 	if err := validateScalar(exec, result); err != nil {
 		return err
 	}
-	return submitScalar(ctx, s, op, func(c context.Context, k compute.KernelContext, f NormIntoKernel[T]) error { return f(c, k, x, result) }, x.Descriptor(), result.Descriptor())
+	return submitScalar(ctx, s, op, func(c context.Context, k compute.KernelContext, f NormIntoKernel[T]) error { return f(c, k, x, result) }, vectorOperand(x), vectorOperand(result))
 }
 
 // ScaleByScalarAsync multiplies x by a one-element device-resident scalar.
@@ -99,5 +93,5 @@ func (o Operations[T]) ScaleByScalarAsync(ctx context.Context, s *compute.Stream
 	}
 	return submitScalar(ctx, s, o.ScaleByScalarAsyncOp, func(c context.Context, k compute.KernelContext, f ScaleByScalarKernel[T]) error {
 		return f(c, k, x, alpha)
-	}, x.Descriptor(), alpha.Descriptor())
+	}, vectorOperand(x), vectorOperand(alpha))
 }

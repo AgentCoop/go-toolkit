@@ -10,7 +10,7 @@ import (
 
 func registerScalarAsync[T vector.Number](r *dispatch.Registry, o vector.Operations[T], key dispatch.Key, workers int) error {
 	dot := func(conj bool) vector.DotIntoKernel[T] {
-		f := dotKernel[T](conj)
+		f := dotKernel[T](conj, workers)
 		return func(c context.Context, k compute.KernelContext, x, y, out view.Vector[T]) error {
 			val, err := f(c, k, x, y)
 			if err == nil {
@@ -26,7 +26,7 @@ func registerScalarAsync[T vector.Number](r *dispatch.Registry, o vector.Operati
 		return err
 	}
 	norm := func(kind normKind) vector.NormIntoKernel[T] {
-		f := normKernel[T](kind)
+		f := normKernel[T](kind, workers)
 		return func(c context.Context, k compute.KernelContext, x view.Vector[T], out view.Vector[float64]) error {
 			val, err := f(c, k, x)
 			if err == nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 
@@ -56,6 +57,7 @@ const (
 	reduceNorm1
 	reduceNorm2
 	reduceNormInf
+	reduceSum
 )
 
 func registerReductions[T realNumber](r *dispatch.Registry, key dispatch.Key, o vector.Operations[T], suffix string) error {
@@ -138,12 +140,18 @@ func runReduction[T realNumber](ctx context.Context, k compute.KernelContext, x,
 		// Context owns this allocation until Close, not a public Buffer.
 		d.reductionWorkspace = ptr
 	}
+	queue, err := d.synchronousQueueLocked()
+	if err != nil {
+		return 0, err
+	}
 	size := view.DTypeOf[T]().Size()
-	a := reductionArgs{
+	a := reductionArgs{stream: queue,
 		n: x.Len(), xs: x.Stride(), ys: y.Stride(),
 		x: xb.ptr + uint64(x.Offset()*size), y: yb.ptr + uint64(y.Offset()*size),
 	}
 	switch kind {
+	case reduceSum:
+		return d.reduceLocked(ctx, "sum_"+suffix, "sum_"+suffix, a, size)
 	case reduceDot:
 		return d.reduceLocked(ctx, "dot_"+suffix, "sum_"+suffix, a, size)
 	case reduceNorm1:
@@ -175,7 +183,7 @@ func runReduction[T realNumber](ctx context.Context, k compute.KernelContext, x,
 // reduceLocked launches a bounded grid writing one partial per block and,
 // if necessary, one final block reading those partials. Only the final scalar
 // crosses the PCIe boundary. Scratch is never aliased with an input view.
-func (d *Device) reduceLocked(ctx context.Context, first, final string, a reductionArgs, size int) (float64, error) {
+func (d *Device) reduceLocked(ctx context.Context, first, final string, a reductionArgs, size int) (value float64, err error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -185,21 +193,33 @@ func (d *Device) reduceLocked(ctx context.Context, first, final string, a reduct
 	if a.blocks == 1 {
 		a.out = result
 	}
-	if err := d.api.reduce(d.handle, d.reductionModule.handle, first, a); err != nil {
+	// Even cancellation or a failed later pass cannot return while a previously
+	// accepted launch may still be using the synchronous workspace.
+	pending := a.stream != 0
+	defer func() {
+		if pending {
+			err = errors.Join(err, d.waitQueueLocked(a.stream))
+		}
+	}()
+	if err := d.reduceKernelLocked(&d.reductionModule, first, a); err != nil {
 		return 0, err
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	if a.blocks > 1 {
-		merge := reductionArgs{n: a.blocks, xs: 1, x: d.reductionWorkspace, out: result, blocks: 1}
-		if err := d.api.reduce(d.handle, d.reductionModule.handle, final, merge); err != nil {
+		merge := reductionArgs{stream: a.stream, n: a.blocks, xs: 1, x: d.reductionWorkspace, out: result, blocks: 1}
+		if err := d.reduceKernelLocked(&d.reductionModule, final, merge); err != nil {
 			return 0, err
 		}
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
 	}
+	if err := d.waitQueueLocked(a.stream); err != nil {
+		return 0, err
+	}
+	pending = false
 	var raw [8]byte
 	if err := d.api.read(d.handle, result, raw[:size]); err != nil {
 		return 0, err

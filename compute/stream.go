@@ -27,10 +27,10 @@ func (e *Execution) NewStream(ctx context.Context) (*Stream, error) {
 		return nil, ErrInvalidExecution
 	}
 	r := e.device.runtime
-	if err := r.begin(ctx); err != nil {
+	if err := e.device.begin(ctx); err != nil {
 		return nil, err
 	}
-	defer r.active.Done()
+	defer e.device.end()
 	factory, ok := e.device.handle.(stream.Factory)
 	if !ok {
 		return nil, backend.ErrUnsupportedCapability
@@ -44,7 +44,7 @@ func (e *Execution) NewStream(ctx context.Context) (*Stream, error) {
 	}
 	s := &Stream{exec: e, handle: handle}
 	r.mu.Lock()
-	if r.closing {
+	if r.closing || e.device.closing {
 		r.mu.Unlock()
 		return nil, errors.Join(ErrClosed, s.Close())
 	}
@@ -73,7 +73,7 @@ func (s *Stream) begin(ctx context.Context) error {
 	if s == nil || s.exec == nil {
 		return ErrInvalidExecution
 	}
-	return s.exec.device.runtime.begin(ctx)
+	return s.exec.device.begin(ctx)
 }
 
 // Submit admits a trusted, stream-aware kernel callback. Native callbacks
@@ -89,7 +89,7 @@ func (s *Stream) Submit(ctx context.Context, fn func(context.Context, KernelCont
 	if err := s.begin(ctx); err != nil {
 		return err
 	}
-	defer s.exec.device.runtime.active.Done()
+	defer s.exec.device.end()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -102,9 +102,13 @@ func (s *Stream) Submit(ctx context.Context, fn func(context.Context, KernelCont
 	if ctx.Done() != nil {
 		work = context.WithoutCancel(ctx)
 	}
-	return s.handle.Submit(func(native stream.Stream) error {
+	submit := func(native stream.Stream) error {
 		return fn(work, KernelContext{device: s.exec.device, stream: native})
-	})
+	}
+	if q, ok := s.handle.(stream.ContextStream); ok {
+		return q.SubmitContext(ctx, submit)
+	}
+	return s.handle.Submit(submit)
 }
 
 // Record inserts a completion marker for all previously admitted operations.
@@ -113,7 +117,7 @@ func (s *Stream) Record(ctx context.Context) (stream.Event, error) {
 		return nil, err
 	}
 	r := s.exec.device.runtime
-	defer r.active.Done()
+	defer s.exec.device.end()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -122,7 +126,13 @@ func (s *Stream) Record(ctx context.Context) (stream.Event, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	handle, err := s.handle.Record()
+	var handle stream.Event
+	var err error
+	if q, ok := s.handle.(stream.ContextStream); ok {
+		handle, err = q.RecordContext(ctx)
+	} else {
+		handle, err = s.handle.Record()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +152,7 @@ func (s *Stream) WaitEvent(ctx context.Context, event stream.Event) error {
 	if err := s.begin(ctx); err != nil {
 		return err
 	}
-	defer s.exec.device.runtime.active.Done()
+	defer s.exec.device.end()
 	e, ok := event.(*streamEvent)
 	if !ok || e == nil || e.device != s.exec.device {
 		return stream.ErrForeignEvent
@@ -156,6 +166,9 @@ func (s *Stream) WaitEvent(ctx context.Context, event stream.Event) error {
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if q, ok := s.handle.(stream.ContextStream); ok {
+		return q.WaitEventContext(ctx, e.handle)
 	}
 	return s.handle.WaitEvent(e.handle)
 }
@@ -171,7 +184,7 @@ func (s *Stream) Synchronize(ctx context.Context) error {
 		if err := s.begin(ctx); err != nil {
 			return err
 		}
-		defer s.exec.device.runtime.active.Done()
+		defer s.exec.device.end()
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.closed {
@@ -204,4 +217,22 @@ func (s *Stream) Close() error {
 	delete(r.streams, s)
 	r.mu.Unlock()
 	return s.closeErr
+}
+
+// QueueStats reports queue counters when the provider exposes statistics.
+func (s *Stream) QueueStats(ctx context.Context) (stream.QueueStats, error) {
+	if err := s.begin(ctx); err != nil {
+		return stream.QueueStats{}, err
+	}
+	defer s.exec.device.end()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return stream.QueueStats{}, stream.ErrClosed
+	}
+	q, ok := s.handle.(stream.Statistics)
+	if !ok {
+		return stream.QueueStats{}, backend.ErrUnsupportedCapability
+	}
+	return q.QueueStats(), nil
 }

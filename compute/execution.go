@@ -23,7 +23,20 @@ var (
 // device; kernels and callers are responsible for any operation-specific
 // synchronization, native thread affinity and shared operand safety.
 type Execution struct {
-	device *Device
+	device  *Device
+	options ExecutionOptions
+}
+
+// ExecutionOptions controls kernel selection. Deterministic requests exclude
+// candidates that do not declare deterministic execution.
+type ExecutionOptions struct{ Deterministic bool }
+
+// Options returns the immutable kernel selection policy.
+func (e *Execution) Options() ExecutionOptions {
+	if e == nil {
+		return ExecutionOptions{}
+	}
+	return e.options
 }
 
 // Device returns the runtime-owned device identity, not its native handle.
@@ -81,10 +94,9 @@ func (e *Execution) Run(ctx context.Context, fn func(context.Context, KernelCont
 	if fn == nil {
 		return ErrNilKernel
 	}
-	r := e.device.runtime
-	if err := r.begin(ctx); err != nil {
+	if err := e.device.begin(ctx); err != nil {
 		return err
 	}
-	defer r.active.Done()
+	defer e.device.end()
 	return fn(ctx, KernelContext{device: e.device})
 }

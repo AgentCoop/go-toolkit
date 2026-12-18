@@ -1,0 +1,149 @@
+#include "textflag.h"
+// Separate multiply and addition preserve the portable kernel's arithmetic.
+TEXT ·axpy32AVX2(SB), NOSPLIT, $0-52
+	MOVQ y_base+0(FP), DI
+	MOVQ y_len+8(FP), CX
+	MOVQ x_base+24(FP), SI
+	VBROADCASTSS alpha+48(FP), Y2
+ax32:
+	TESTQ CX,CX
+	JE ax32end
+	VMOVUPS (SI),Y0
+	VMULPS Y2,Y0,Y0
+	VADDPS (DI),Y0,Y0
+	VMOVUPS Y0,(DI)
+	ADDQ $32,SI
+	ADDQ $32,DI
+	SUBQ $8,CX
+	JMP ax32
+ax32end:
+	VZEROUPPER
+	RET
+
+TEXT ·axpy64AVX2(SB), NOSPLIT, $0-56
+	MOVQ y_base+0(FP), DI
+	MOVQ y_len+8(FP), CX
+	MOVQ x_base+24(FP), SI
+	VBROADCASTSD alpha+48(FP), Y2
+ax64:
+	TESTQ CX,CX
+	JE ax64end
+	VMOVUPD (SI),Y0
+	VMULPD Y2,Y0,Y0
+	VADDPD (DI),Y0,Y0
+	VMOVUPD Y0,(DI)
+	ADDQ $32,SI
+	ADDQ $32,DI
+	SUBQ $4,CX
+	JMP ax64
+ax64end:
+	VZEROUPPER
+	RET
+
+TEXT ·scale32AVX2(SB), NOSPLIT, $0-28
+	MOVQ x_base+0(FP),DI
+	MOVQ x_len+8(FP),CX
+	VBROADCASTSS alpha+24(FP),Y2
+sc32:
+	TESTQ CX,CX
+	JE sc32end
+	VMOVUPS (DI),Y0
+	VMULPS Y2,Y0,Y0
+	VMOVUPS Y0,(DI)
+	ADDQ $32,DI
+	SUBQ $8,CX
+	JMP sc32
+sc32end:
+	VZEROUPPER
+	RET
+
+TEXT ·scale64AVX2(SB), NOSPLIT, $0-32
+	MOVQ x_base+0(FP),DI
+	MOVQ x_len+8(FP),CX
+	VBROADCASTSD alpha+24(FP),Y2
+sc64:
+	TESTQ CX,CX
+	JE sc64end
+	VMOVUPD (DI),Y0
+	VMULPD Y2,Y0,Y0
+	VMOVUPD Y0,(DI)
+	ADDQ $32,DI
+	SUBQ $4,CX
+	JMP sc64
+sc64end:
+	VZEROUPPER
+	RET
+
+TEXT ·axpy32AVX512(SB), NOSPLIT, $0-52
+	MOVQ y_base+0(FP), DI
+	MOVQ y_len+8(FP), CX
+	MOVQ x_base+24(FP), SI
+	VBROADCASTSS alpha+48(FP), Z2
+ax32wide:
+	TESTQ CX,CX
+	JE ax32wideend
+	VMOVUPS (SI),Z0
+	VMULPS Z2,Z0,Z0
+	VADDPS (DI),Z0,Z0
+	VMOVUPS Z0,(DI)
+	ADDQ $64,SI
+	ADDQ $64,DI
+	SUBQ $16,CX
+	JMP ax32wide
+ax32wideend:
+	VZEROUPPER
+	RET
+
+TEXT ·axpy64AVX512(SB), NOSPLIT, $0-56
+	MOVQ y_base+0(FP), DI
+	MOVQ y_len+8(FP), CX
+	MOVQ x_base+24(FP), SI
+	VBROADCASTSD alpha+48(FP), Z2
+ax64wide:
+	TESTQ CX,CX
+	JE ax64wideend
+	VMOVUPD (SI),Z0
+	VMULPD Z2,Z0,Z0
+	VADDPD (DI),Z0,Z0
+	VMOVUPD Z0,(DI)
+	ADDQ $64,SI
+	ADDQ $64,DI
+	SUBQ $8,CX
+	JMP ax64wide
+ax64wideend:
+	VZEROUPPER
+	RET
+
+TEXT ·scale32AVX512(SB), NOSPLIT, $0-28
+	MOVQ x_base+0(FP),DI
+	MOVQ x_len+8(FP),CX
+	VBROADCASTSS alpha+24(FP),Z2
+sc32wide:
+	TESTQ CX,CX
+	JE sc32wideend
+	VMOVUPS (DI),Z0
+	VMULPS Z2,Z0,Z0
+	VMOVUPS Z0,(DI)
+	ADDQ $64,DI
+	SUBQ $16,CX
+	JMP sc32wide
+sc32wideend:
+	VZEROUPPER
+	RET
+
+TEXT ·scale64AVX512(SB), NOSPLIT, $0-32
+	MOVQ x_base+0(FP),DI
+	MOVQ x_len+8(FP),CX
+	VBROADCASTSD alpha+24(FP),Z2
+sc64wide:
+	TESTQ CX,CX
+	JE sc64wideend
+	VMOVUPD (DI),Z0
+	VMULPD Z2,Z0,Z0
+	VMOVUPD Z0,(DI)
+	ADDQ $64,DI
+	SUBQ $8,CX
+	JMP sc64wide
+sc64wideend:
+	VZEROUPPER
+	RET

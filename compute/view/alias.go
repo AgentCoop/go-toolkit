@@ -60,9 +60,15 @@ func alias[T Scalar](a, b denseView[T]) AliasKind {
 		if a.hi < b.lo || b.hi < a.lo {
 			return Disjoint
 		}
+		if distinctStrideResidues(a, b) {
+			return Disjoint
+		}
 		return MayOverlap
 	}
 	if !overlapSlices(a.data[a.lo:a.hi+1], b.data[b.lo:b.hi+1]) {
+		return Disjoint
+	}
+	if distinctStrideResidues(a, b) {
 		return Disjoint
 	}
 	return MayOverlap
@@ -148,4 +154,41 @@ func gcd(a, b int) int {
 		a, b = b, a%b
 	}
 	return a
+}
+
+// For rank-one views, differing residues modulo gcd(strides) prove that
+// no two logical elements can share an address, even when spans overlap.
+// Other cases remain conservatively classified.
+func distinctStrideResidues[T Scalar](a, b denseView[T]) bool {
+	if len(a.desc.Shape) != 1 || len(b.desc.Shape) != 1 {
+		return false
+	}
+	stride := func(v denseView[T]) int {
+		if v.count <= 1 {
+			return 0
+		}
+		s := v.desc.Strides[0]
+		if s < 0 {
+			return -s
+		}
+		return s
+	}
+	g := gcd(stride(a), stride(b))
+	if g == 0 {
+		return false
+	}
+	if a.buffer != nil {
+		return a.offset%g != b.offset%g
+	}
+	p, q := uintptr(unsafe.Pointer(&a.data[a.offset])), uintptr(unsafe.Pointer(&b.data[b.offset]))
+	size := unsafe.Sizeof(a.data[0])
+	var delta uintptr
+	if p >= q {
+		delta = p - q
+	} else {
+		delta = q - p
+	}
+	runtime.KeepAlive(a.data)
+	runtime.KeepAlive(b.data)
+	return delta%size == 0 && (delta/size)%uintptr(g) != 0
 }

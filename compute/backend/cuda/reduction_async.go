@@ -86,6 +86,8 @@ func runReductionAsync[T, R realNumber](ctx context.Context, k compute.KernelCon
 	result := ob.ptr + uint64(out.Offset()*view.DTypeOf[R]().Size())
 	a := reductionArgs{stream: s.handle, n: x.Len(), xs: x.Stride(), ys: y.Stride(), x: xb.ptr + uint64(x.Offset()*size), y: yb.ptr + uint64(y.Offset()*size)}
 	switch kind {
+	case reduceSum:
+		return s.reduceInto("sum_"+suffix, "sum_"+suffix, a, result)
 	case reduceDot:
 		return s.reduceInto("dot_"+suffix, "sum_"+suffix, a, result)
 	case reduceNorm1:
@@ -103,7 +105,7 @@ func runReductionAsync[T, R realNumber](ctx context.Context, k compute.KernelCon
 			return err
 		}
 		final := reductionArgs{stream: s.handle, blocks: 1, x: scale, y: sum, out: result}
-		return d.api.reduce(d.handle, d.reductionModule.handle, "norm2_finalize", final)
+		return d.reduceKernelLocked(&d.reductionModule, "norm2_finalize", final)
 	default:
 		return backend.ErrUnsupportedCapability
 	}
@@ -120,12 +122,12 @@ func (s *nativeStream) reduceInto(first, final string, a reductionArgs, result u
 	if a.blocks > 1 {
 		a.out = s.reductionWorkspace
 	}
-	if err := d.api.reduce(d.handle, d.reductionModule.handle, first, a); err != nil {
+	if err := d.reduceKernelLocked(&d.reductionModule, first, a); err != nil {
 		return err
 	}
 	if a.blocks == 1 {
 		return nil
 	}
 	merge := reductionArgs{stream: s.handle, n: a.blocks, xs: 1, x: s.reductionWorkspace, out: result, blocks: 1}
-	return d.api.reduce(d.handle, d.reductionModule.handle, final, merge)
+	return d.reduceKernelLocked(&d.reductionModule, final, merge)
 }

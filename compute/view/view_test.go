@@ -273,8 +273,8 @@ func TestAliasAndSelfOverlap(t *testing.T) {
 	}
 	even := must(view.NewStridedVector(dev, data, 0, 4, 2))
 	odd := must(view.NewStridedVector(dev, data, 1, 4, 2))
-	if even.Alias(odd) != view.MayOverlap {
-		t.Fatal("interleaved range must be conservatively overlapping")
+	if even.Alias(odd) != view.Disjoint {
+		t.Fatal("disjoint interleaved strides must be recognized")
 	}
 	broadcast := must(view.NewStridedVector(dev, data, 0, 5, 0))
 	if !broadcast.MaySelfOverlap() {

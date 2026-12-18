@@ -119,3 +119,24 @@ func TestCPUStreamDeferredFailure(t *testing.T) {
 		t.Fatal("task ran after failure")
 	}
 }
+
+func TestQueueCapacityCancellation(t *testing.T) {
+	q := newSoftwareQueue(1)
+	gate := make(chan struct{})
+	started := make(chan struct{})
+	defer q.close()
+	defer close(gate)
+	ctx := context.Background()
+	if err := q.push(ctx, softwareJob{run: func() error { close(started); <-gate; return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	if err := q.push(ctx, softwareJob{run: func() error { return nil }}); err != nil {
+		t.Fatal(err)
+	}
+	wait, cancel := context.WithTimeout(ctx, 10*time.Millisecond)
+	defer cancel()
+	if err := q.push(wait, softwareJob{run: func() error { return nil }}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("queue admission: %v", err)
+	}
+}

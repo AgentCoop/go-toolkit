@@ -1,5 +1,5 @@
-// Package cpu implements the portable host CPU device provider. It does not
-// detect SIMD support or depend on native libraries.
+// Package cpu implements portable Go and architecture-specific host kernels.
+// It detects usable x86 AVX2/AVX-512 support without external native libraries.
 package cpu
 
 import (
@@ -9,17 +9,28 @@ import (
 	"sync/atomic"
 
 	"go-toolkit/compute/backend"
+	"go-toolkit/compute/backend/cpu/features"
 	"go-toolkit/compute/device"
 )
 
 const driver = "go"
 
-// Provider discovers one logical local host CPU device. It is stateless and
-// may be reused across multiple compute runtimes.
-type Provider struct{}
+// Provider discovers one logical local host CPU device and configures queues.
+// It may be reused across multiple compute runtimes.
+type Provider struct{ queueCapacity int }
 
 // New constructs a portable Go CPU provider without opening any resources.
-func New() *Provider { return &Provider{} }
+const defaultQueueCapacity = 1024
+
+func New() *Provider { return &Provider{queueCapacity: defaultQueueCapacity} }
+
+// NewWithQueueCapacity configures the number of pending jobs per CPU stream.
+func NewWithQueueCapacity(capacity int) (*Provider, error) {
+	if capacity <= 0 {
+		return nil, fmt.Errorf("cpu: queue capacity must be positive")
+	}
+	return &Provider{queueCapacity: capacity}, nil
+}
 
 // Name returns the stable driver identifier.
 func (*Provider) Name() string { return driver }
@@ -28,14 +39,21 @@ func (*Provider) Name() string { return driver }
 func (*Provider) Kind() device.Kind { return device.KindCPU }
 
 func hostInfo() device.Info {
-	return device.Info{
+	info := device.Info{
 		ID:   device.ID{Kind: device.KindCPU, Driver: driver, Ordinal: 0},
 		Name: "Host CPU (" + runtime.GOARCH + ")",
 	}
+	if features.AVX2() {
+		info.Features = append(info.Features, avx2Feature)
+	}
+	if features.AVX512() {
+		info.Features = append(info.Features, avx512Feature)
+	}
+	return info
 }
 
-// Discover reports the local host CPU; memory capacity and optional hardware
-// features are unknown rather than guessed.
+// Discover reports the local host CPU and detected usable SIMD capabilities.
+// Memory capacity is left unknown.
 func (*Provider) Discover(ctx context.Context) ([]device.Info, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -44,7 +62,7 @@ func (*Provider) Discover(ctx context.Context) ([]device.Info, error) {
 }
 
 // Open creates an independent logical handle for the discovered CPU.
-func (*Provider) Open(ctx context.Context, id device.ID) (backend.Device, error) {
+func (p *Provider) Open(ctx context.Context, id device.ID) (backend.Device, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -55,14 +73,15 @@ func (*Provider) Open(ctx context.Context, id device.ID) (backend.Device, error)
 	if id != info.ID {
 		return nil, fmt.Errorf("%w: %s", backend.ErrDeviceNotFound, id)
 	}
-	return &Device{info: info}, nil
+	return &Device{info: info, queueCapacity: p.queueCapacity}, nil
 }
 
 // Device is a provider-side logical CPU handle. It owns no native resources
 // and is closed by the compute runtime, not by numerical kernels.
 type Device struct {
-	info   device.Info
-	closed atomic.Bool
+	info          device.Info
+	closed        atomic.Bool
+	queueCapacity int
 }
 
 // Info returns detached metadata, including after closure.

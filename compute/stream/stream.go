@@ -46,3 +46,19 @@ type TransferStream interface {
 	Upload(memory.Buffer, int, []byte) error
 	Download(memory.Buffer, int, []byte) error
 }
+
+// ContextStream optionally supports cancellable queue admission. Accepted
+// work retains the same lifetime semantics as Stream.
+type ContextStream interface {
+	SubmitContext(context.Context, func(native Stream) error) error
+	RecordContext(context.Context) (Event, error)
+	WaitEventContext(context.Context, Event) error
+}
+
+// QueueStats reports the software queue's admission and drain counters.
+// Completed includes markers and tasks skipped after a deferred error.
+type QueueStats struct {
+	Accepted, Completed        uint64
+	Pending, Running, Capacity int
+}
+type Statistics interface{ QueueStats() QueueStats }

@@ -18,6 +18,8 @@ typedef struct CUmod_st *module;
 typedef struct CUfunc_st *function;
 typedef struct CUstream_st *stream;
 typedef struct CUevent_st *event;
+typedef struct CUgraph_st *graph;
+typedef struct CUgraphExec_st *graph_exec;
 typedef unsigned long long devptr;
 static void *lib;
 static result (*p_Init)(unsigned int);
@@ -54,6 +56,13 @@ static result (*p_EventQuery)(event);
 static result (*p_EventSync)(event);
 static result (*p_EventDestroy)(event);
 static result (*p_ErrorName)(result,const char**);
+// Optional graph API. Missing symbols do not disable ordinary CUDA kernels.
+static result (*p_StreamBeginCapture)(stream,int);
+static result (*p_StreamEndCapture)(stream,graph*);
+static result (*p_GraphInstantiate)(graph_exec*,graph,unsigned long long);
+static result (*p_GraphDestroy)(graph);
+static result (*p_GraphExecDestroy)(graph_exec);
+static result (*p_GraphLaunch)(graph_exec,stream);
 
 #define LOAD(var,symbol) do { \
     *(void **)(&p_##var) = dlsym(lib, symbol); \
@@ -95,6 +104,12 @@ static const char* load_driver(void) {
     LOAD(EventSync,"cuEventSynchronize");
     LOAD(EventDestroy,"cuEventDestroy_v2");
     LOAD(ErrorName,"cuGetErrorName");
+    *(void **)(&p_StreamBeginCapture)=dlsym(lib,"cuStreamBeginCapture_v2");
+    *(void **)(&p_StreamEndCapture)=dlsym(lib,"cuStreamEndCapture");
+    *(void **)(&p_GraphInstantiate)=dlsym(lib,"cuGraphInstantiateWithFlags");
+    *(void **)(&p_GraphDestroy)=dlsym(lib,"cuGraphDestroy");
+    *(void **)(&p_GraphExecDestroy)=dlsym(lib,"cuGraphExecDestroy");
+    *(void **)(&p_GraphLaunch)=dlsym(lib,"cuGraphLaunch");
     return NULL;
 }
 static result driver_init(void) { return p_Init(0); }
@@ -149,7 +164,6 @@ static result write_buffer(uintptr_t ctx,uint64_t ptr,const void *src,size_t siz
 static result read_buffer(uintptr_t ctx,uint64_t ptr,void *dst,size_t size) {
     result r=p_CtxPush((context)ctx); if(r) return r;
     r=p_DtoH(dst,ptr,size);
-    if(!r) r=p_CtxSync();
     return finish(r);
 }
 static result load_module(uintptr_t ctx,const void *image,uintptr_t *out) {
@@ -159,37 +173,86 @@ static result load_module(uintptr_t ctx,const void *image,uintptr_t *out) {
     if(!r) *out=(uintptr_t)m;
     return finish(r);
 }
-static result launch_vector(uintptr_t ctx, uintptr_t mod,const char *name,
-    int64_t n,uint64_t y,int64_t ys,uint64_t x,int64_t xs,double alpha,int f32,uintptr_t queue) {
+static result get_function(uintptr_t ctx, uintptr_t mod,const char *name,uintptr_t *out) {
     result r=p_CtxPush((context)ctx); if(r) return r;
     function kernel;
     r=p_ModuleGetFunction(&kernel,(module)mod,name);
-    if(r) return finish(r);
-    float alpha32=(float)alpha;
+    if(!r) *out=(uintptr_t)kernel;
+    return finish(r);
+}
+static result launch_vector(uintptr_t ctx, uintptr_t fn,
+    int64_t n,uint64_t y,int64_t ys,uint64_t x,int64_t xs,double alpha,double beta,uint64_t aux,int64_t cols,int64_t rs,int64_t cs,int64_t inner,int64_t br,int64_t bc,uint64_t offsets,uint64_t indices,int f32,uintptr_t queue) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    float alpha32=(float)alpha, beta32=(float)beta;
     devptr yp=(devptr)y, xp=(devptr)x;
-    void *args[]={&n,&yp,&ys,&xp,&xs,f32?(void*)&alpha32:(void*)&alpha};
+    devptr ap=(devptr)aux, op=(devptr)offsets, ip=(devptr)indices;
+    void *args[]={&n,&yp,&ys,&xp,&xs,f32?(void*)&alpha32:(void*)&alpha,f32?(void*)&beta32:(void*)&beta,&ap,&cols,&rs,&cs,&inner,&br,&bc,&op,&ip};
     unsigned int threads=256;
     int64_t blocks=1+(n-1)/threads;
     if(blocks>65535) blocks=65535;
-    r=p_Launch(kernel,(unsigned int)blocks,1,1,threads,1,1,0,(stream)queue,args,NULL);
+    r=p_Launch((function)fn,(unsigned int)blocks,1,1,threads,1,1,0,(stream)queue,args,NULL);
     if(!r && !queue) r=p_CtxSync();
     return finish(r);
 }
 
-// Same synchronous context/launch contract as elementwise kernels. The PTX
-// reduction entries require exactly 256 threads and static shared memory.
-static result launch_reduction(uintptr_t ctx, uintptr_t mod,const char *name,
+static result launch_reduction(uintptr_t ctx, uintptr_t fn,
     int64_t n,uint64_t x,int64_t xs,uint64_t y,int64_t ys,uint64_t out,double scale,
     unsigned int blocks,uintptr_t queue) {
     result r=p_CtxPush((context)ctx); if(r) return r;
-    function kernel;
-    r=p_ModuleGetFunction(&kernel,(module)mod,name);
-    if(r) return finish(r);
     devptr xp=(devptr)x, yp=(devptr)y, dst=(devptr)out;
     void *args[]={&n,&xp,&xs,&yp,&ys,&dst,&scale};
-    r=p_Launch(kernel,blocks,1,1,256,1,1,0,(stream)queue,args,NULL);
+    r=p_Launch((function)fn,blocks,1,1,256,1,1,0,(stream)queue,args,NULL);
     if(!r && !queue) r=p_CtxSync();
     return finish(r);
+}
+
+// A capture is performed in one cgo call on one OS thread. Kernel function
+// handles and module lifetimes are resolved by Go before starting capture.
+typedef struct {
+    uintptr_t fn;
+    int64_t n,ys,xs;
+    uint64_t y,x;
+    double alpha;
+    int f32;
+} vector_graph_node;
+
+static int graph_supported(void) {
+    return p_StreamBeginCapture && p_StreamEndCapture && p_GraphInstantiate &&
+        p_GraphDestroy && p_GraphExecDestroy && p_GraphLaunch;
+}
+static result graph_build(uintptr_t ctx,uintptr_t queue,const vector_graph_node *nodes,size_t count,uintptr_t *out) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    r=p_StreamBeginCapture((stream)queue,1); // THREAD_LOCAL
+    if(r) return finish(r);
+    for(size_t i=0;i<count && !r;i++) {
+        const vector_graph_node *node=&nodes[i];
+        int64_t n=node->n,ys=node->ys,xs=node->xs,zero_i=0;
+        devptr yp=(devptr)node->y,xp=(devptr)node->x,zero_p=0;
+        double alpha=node->alpha,beta=0;
+        float alpha32=(float)alpha,beta32=0;
+        void *args[]={&n,&yp,&ys,&xp,&xs,node->f32?(void*)&alpha32:(void*)&alpha,node->f32?(void*)&beta32:(void*)&beta,&zero_p,&zero_i,&zero_i,&zero_i,&zero_i,&zero_i,&zero_i,&zero_p,&zero_p};
+        int64_t blocks=1+(n-1)/256; if(blocks>65535) blocks=65535;
+        r=p_Launch((function)node->fn,(unsigned int)blocks,1,1,256,1,1,0,(stream)queue,args,NULL);
+    }
+    graph captured=NULL;
+    result end=p_StreamEndCapture((stream)queue,&captured);
+    if(!r) r=end;
+    graph_exec executable=NULL;
+    if(!r) r=p_GraphInstantiate(&executable,captured,0);
+    if(captured) {
+        result cleanup=p_GraphDestroy(captured);
+        if(!r && cleanup) { if(executable) p_GraphExecDestroy(executable); executable=NULL; r=cleanup; }
+    }
+    if(!r) *out=(uintptr_t)executable;
+    return finish(r);
+}
+static result graph_launch(uintptr_t ctx,uintptr_t executable,uintptr_t queue) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    return finish(p_GraphLaunch((graph_exec)executable,(stream)queue));
+}
+static result graph_destroy(uintptr_t ctx,uintptr_t executable) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    return finish(p_GraphExecDestroy((graph_exec)executable));
 }
 
 static result stream_create(uintptr_t ctx,uintptr_t *out) {
@@ -254,6 +317,7 @@ import "C"
 
 import (
 	"fmt"
+	"go-toolkit/compute/backend"
 	"sync"
 	"unsafe"
 )
@@ -327,22 +391,39 @@ func (nativeDriver) module(ctx uintptr, image []byte) (uintptr, error) {
 	err := status("cuModuleLoadData", C.load_module(C.uintptr_t(ctx), unsafe.Pointer(unsafe.SliceData(image)), &mod))
 	return uintptr(mod), err
 }
-func (nativeDriver) launch(ctx, mod uintptr, name string, args launchArgs) error {
+func (nativeDriver) function(ctx, mod uintptr, name string) (uintptr, error) {
 	s := C.CString(name)
 	defer C.free(unsafe.Pointer(s))
+	var fn C.uintptr_t
+	err := status("cuModuleGetFunction "+name, C.get_function(C.uintptr_t(ctx), C.uintptr_t(mod), s, &fn))
+	return uintptr(fn), err
+}
+
+func (d nativeDriver) launch(ctx, mod uintptr, name string, args launchArgs) error {
+	fn, err := d.function(ctx, mod, name)
+	if err != nil {
+		return err
+	}
+	return d.launchFunction(ctx, fn, name, args)
+}
+func (nativeDriver) launchFunction(ctx, fn uintptr, name string, args launchArgs) error {
 	var f32 C.int
 	if args.f32 {
 		f32 = 1
 	}
-	return status("cuLaunchKernel "+name, C.launch_vector(C.uintptr_t(ctx), C.uintptr_t(mod), s, C.int64_t(args.n), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.x), C.int64_t(args.xs), C.double(args.alpha), f32, C.uintptr_t(args.stream)))
+	return status("cuLaunchKernel "+name, C.launch_vector(C.uintptr_t(ctx), C.uintptr_t(fn), C.int64_t(args.n), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.x), C.int64_t(args.xs), C.double(args.alpha), C.double(args.beta), C.uint64_t(args.aux), C.int64_t(args.cols), C.int64_t(args.rs), C.int64_t(args.cs), C.int64_t(args.inner), C.int64_t(args.br), C.int64_t(args.bc), C.uint64_t(args.offsets), C.uint64_t(args.indices), f32, C.uintptr_t(args.stream)))
 }
 
-func (nativeDriver) reduce(ctx, mod uintptr, name string, args reductionArgs) error {
-	s := C.CString(name)
-	defer C.free(unsafe.Pointer(s))
-	return status("cuLaunchKernel "+name, C.launch_reduction(C.uintptr_t(ctx), C.uintptr_t(mod), s,
-		C.int64_t(args.n), C.uint64_t(args.x), C.int64_t(args.xs), C.uint64_t(args.y),
-		C.int64_t(args.ys), C.uint64_t(args.out), C.double(args.scale), C.uint(args.blocks), C.uintptr_t(args.stream)))
+func (d nativeDriver) reduce(ctx, mod uintptr, name string, args reductionArgs) error {
+	fn, err := d.function(ctx, mod, name)
+	if err != nil {
+		return err
+	}
+	return d.reduceFunction(ctx, fn, name, args)
+}
+func (nativeDriver) reduceFunction(ctx, fn uintptr, name string, args reductionArgs) error {
+	return status("cuLaunchKernel "+name, C.launch_reduction(C.uintptr_t(ctx), C.uintptr_t(fn),
+		C.int64_t(args.n), C.uint64_t(args.x), C.int64_t(args.xs), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.out), C.double(args.scale), C.uint(args.blocks), C.uintptr_t(args.stream)))
 }
 
 func (nativeDriver) createStream(ctx uintptr) (uintptr, error) {
@@ -401,4 +482,32 @@ func (nativeDriver) syncContext(ctx uintptr) error {
 }
 func (nativeDriver) freePinnedAfterContext(b []byte) error {
 	return status("cuMemFreeHost after context destruction", C.pinned_free_after_context(unsafe.Pointer(unsafe.SliceData(b))))
+}
+
+func (nativeDriver) buildGraph(ctx, queue uintptr, nodes []graphNode) (uintptr, error) {
+	if C.graph_supported() == 0 {
+		return 0, backend.ErrUnsupportedCapability
+	}
+	cnodes := make([]C.vector_graph_node, len(nodes))
+	for i, n := range nodes {
+		cnodes[i].fn = C.uintptr_t(n.function)
+		cnodes[i].n = C.int64_t(n.args.n)
+		cnodes[i].ys = C.int64_t(n.args.ys)
+		cnodes[i].xs = C.int64_t(n.args.xs)
+		cnodes[i].y = C.uint64_t(n.args.y)
+		cnodes[i].x = C.uint64_t(n.args.x)
+		cnodes[i].alpha = C.double(n.args.alpha)
+		if n.args.f32 {
+			cnodes[i].f32 = 1
+		}
+	}
+	var out C.uintptr_t
+	err := status("CUDA graph capture/instantiate", C.graph_build(C.uintptr_t(ctx), C.uintptr_t(queue), (*C.vector_graph_node)(unsafe.Pointer(unsafe.SliceData(cnodes))), C.size_t(len(cnodes)), &out))
+	return uintptr(out), err
+}
+func (nativeDriver) launchGraph(ctx, g, q uintptr) error {
+	return status("cuGraphLaunch", C.graph_launch(C.uintptr_t(ctx), C.uintptr_t(g), C.uintptr_t(q)))
+}
+func (nativeDriver) destroyGraph(ctx, g uintptr) error {
+	return status("cuGraphExecDestroy", C.graph_destroy(C.uintptr_t(ctx), C.uintptr_t(g)))
 }

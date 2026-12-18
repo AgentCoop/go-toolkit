@@ -41,17 +41,20 @@ type Candidate[F any] struct {
 	Priority      int
 	Deterministic bool
 	Supports      func(Request) bool
-	Kernel        F
+	// SupportsVector is an optional rank-one metadata predicate; non-vector requests are ineligible.
+	SupportsVector func([]VectorOperand) bool
+	Kernel         F
 }
 
 type candidateEntry struct {
-	id            string
-	driver        string
-	requires      []device.Feature
-	priority      int
-	deterministic bool
-	supports      func(Request) bool
-	kernel        any
+	id             string
+	driver         string
+	requires       []device.Feature
+	priority       int
+	deterministic  bool
+	supports       func(Request) bool
+	supportsVector func([]VectorOperand) bool
+	kernel         any
 }
 
 type operationEntry struct {
@@ -158,7 +161,7 @@ func Register[F any](r *Registry, op Operation[F], key Key, candidate Candidate[
 	entry.buckets[key] = append(bucket, candidateEntry{
 		id: candidate.ID, driver: candidate.Driver, requires: slices.Clone(candidate.Requires),
 		priority: candidate.Priority, deterministic: candidate.Deterministic,
-		supports: candidate.Supports, kernel: candidate.Kernel,
+		supports: candidate.Supports, supportsVector: candidate.SupportsVector, kernel: candidate.Kernel,
 	})
 	return nil
 }

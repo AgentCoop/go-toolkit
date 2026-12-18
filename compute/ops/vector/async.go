@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"go-toolkit/compute"
-	"go-toolkit/compute/descriptor"
 	"go-toolkit/compute/dispatch"
 	"go-toolkit/compute/view"
 )
@@ -17,15 +16,13 @@ func submit[F any, T Number](ctx context.Context, s *compute.Stream, op dispatch
 	if err := validate(ctx, exec, true, primary, other...); err != nil {
 		return err
 	}
-	var inline [2]descriptor.Descriptor
+	var inline [2]dispatch.VectorOperand
 	operands := inline[:1]
-	operands[0] = primary.Descriptor()
+	operands[0] = vectorOperand(primary)
 	for _, x := range other {
-		operands = append(operands, x.Descriptor())
+		operands = append(operands, vectorOperand(x))
 	}
-	req := dispatch.Request{Device: exec.Device().Info(), Operands: operands}
-	key := dispatch.Key{Device: req.Device.ID.Kind, DType: operands[0].DType, Layout: operands[0].Layout}
-	fn, err := dispatch.Resolve(exec.Dispatcher(), op, key, req)
+	fn, err := dispatch.ResolveVector(exec.Dispatcher(), op, exec.Device().Info(), exec.Options().Deterministic, operands...)
 	if err != nil {
 		return err
 	}

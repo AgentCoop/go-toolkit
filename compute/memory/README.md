@@ -14,6 +14,9 @@ kernel invocation. Close does not retain a lease; it relies on the native
 buffer's concurrency contract so it remains safe during runtime shutdown.
 
 Borrowed host Go slices remain supported without allocation. CUDA supports
-owned device buffers; CPU-owned native buffers, pooling, alignment options,
-pinned host memory and asynchronous storage lifetimes are not implemented.
+owned device buffers, bounded reusable device caches and pinned-host
+transfer caches. CPU-owned native buffers and configurable alignment are not
+implemented. Native buffer retirement may synchronize the context.
+The optional memory manager exposes cache statistics and trimming; cache
+limits do not limit total live allocations.
 No implicit copies or dtype conversions are performed.

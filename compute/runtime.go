@@ -169,47 +169,91 @@ func (r *Runtime) Devices(ctx context.Context) ([]device.Info, error) {
 		return nil, err
 	}
 	defer r.active.Done()
-
 	var result []device.Info
 	for _, entry := range r.ordered {
-		if err := ctx.Err(); err != nil {
+		infos, err := discoverProvider(ctx, entry)
+		if err != nil {
 			return nil, err
 		}
-		infos, err := entry.p.Discover(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("compute: discover %q: %w", entry.name, err)
-		}
-		seen := make(map[device.ID]struct{}, len(infos))
-		for _, info := range infos {
-			if err := info.ID.Validate(); err != nil {
-				return nil, fmt.Errorf("%w: %q discovery: %w", ErrInvalidProvider, entry.name, err)
-			}
-			if !entry.matches(info.ID) {
-				return nil, fmt.Errorf("%w: %q discovered foreign ID %s", ErrInvalidProvider, entry.name, info.ID)
-			}
-			if _, exists := seen[info.ID]; exists {
-				return nil, fmt.Errorf("%w: %q discovered duplicate ID %s", ErrInvalidProvider, entry.name, info.ID)
-			}
-			seen[info.ID] = struct{}{}
-			result = append(result, info.Clone())
-		}
+		result = append(result, infos...)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	sortDevices(result)
+	return result, nil
+}
+
+// DiscoveryReport distinguishes available devices from provider failures.
+// Unlike Devices, Discover reports successful inventories even when an
+// independent provider is unavailable. It never silently selects a device.
+type DiscoveryReport struct {
+	Devices  []device.Info
+	Failures []DiscoveryFailure
+}
+type DiscoveryFailure struct {
+	Driver string
+	Err    error
+}
+
+func (r *Runtime) Discover(ctx context.Context) (DiscoveryReport, error) {
+	if err := r.begin(ctx); err != nil {
+		return DiscoveryReport{}, err
+	}
+	defer r.active.Done()
+	var report DiscoveryReport
+	for _, entry := range r.ordered {
+		if err := ctx.Err(); err != nil {
+			return report, err
+		}
+		infos, err := discoverProvider(ctx, entry)
+		if err != nil {
+			report.Failures = append(report.Failures, DiscoveryFailure{entry.name, err})
+			continue
+		}
+		report.Devices = append(report.Devices, infos...)
+	}
+	sortDevices(report.Devices)
+	return report, ctx.Err()
+}
+func discoverProvider(ctx context.Context, entry providerEntry) ([]device.Info, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	infos, err := entry.p.Discover(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("compute: discover %q: %w", entry.name, err)
+	}
+	seen := make(map[device.ID]struct{}, len(infos))
+	result := make([]device.Info, 0, len(infos))
+	for _, info := range infos {
+		if err := info.ID.Validate(); err != nil {
+			return nil, fmt.Errorf("%w: %q discovery: %w", ErrInvalidProvider, entry.name, err)
+		}
+		if !entry.matches(info.ID) {
+			return nil, fmt.Errorf("%w: %q discovered foreign ID %s", ErrInvalidProvider, entry.name, info.ID)
+		}
+		if _, ok := seen[info.ID]; ok {
+			return nil, fmt.Errorf("%w: %q discovered duplicate ID %s", ErrInvalidProvider, entry.name, info.ID)
+		}
+		seen[info.ID] = struct{}{}
+		result = append(result, info.Clone())
+	}
+	return result, nil
+}
+func sortDevices(result []device.Info) {
 	slices.SortFunc(result, func(a, b device.Info) int {
 		if c := cmp.Compare(a.ID.Driver, b.ID.Driver); c != 0 {
 			return c
 		}
 		return cmp.Compare(a.ID.Ordinal, b.ID.Ordinal)
 	})
-	return result, nil
 }
 
 // Open opens a device and transfers its ownership to the runtime. Each
 // successful call creates a distinct runtime-local handle, even for the same
-// ID. All accepted handles are released at Runtime.Close, in reverse order
-// of successful publication. If shutdown begins during Open, any resulting
+// ID. Handles may be closed individually; Runtime.Close releases surviving
+// handles in reverse order of successful publication. If shutdown begins during Open, any resulting
 // handle is cleaned up and ErrClosed is returned.
 func (r *Runtime) Open(ctx context.Context, id device.ID) (*Device, error) {
 	if err := id.Validate(); err != nil {
@@ -236,7 +280,8 @@ func (r *Runtime) Open(ctx context.Context, id device.ID) (*Device, error) {
 		return nil, closeRejected(handle, fmt.Errorf("%w: opened %s, expected %s", ErrInvalidProvider, info.ID, id))
 	}
 
-	d := &Device{runtime: r, handle: handle, info: info.Clone()}
+	d := &Device{runtime: r, handle: handle, info: info.Clone(), closeDone: make(chan struct{}), active: &sync.WaitGroup{}}
+	d.self = d
 	r.mu.Lock()
 	if r.closing {
 		r.mu.Unlock()
@@ -251,6 +296,11 @@ func (r *Runtime) Open(ctx context.Context, id device.ID) (*Device, error) {
 // Execution binds synchronous execution to an owned device. It does not
 // allocate a queue, start a goroutine or reopen the provider handle.
 func (r *Runtime) Execution(d *Device) (*Execution, error) {
+	return r.ExecutionWithOptions(d, ExecutionOptions{})
+}
+
+// ExecutionWithOptions binds an immutable dispatch policy to an owned device.
+func (r *Runtime) ExecutionWithOptions(d *Device, options ExecutionOptions) (*Execution, error) {
 	if r == nil || r.closeDone == nil {
 		return nil, ErrClosed
 	}
@@ -259,13 +309,16 @@ func (r *Runtime) Execution(d *Device) (*Execution, error) {
 	if r.closing {
 		return nil, ErrClosed
 	}
-	if d == nil || d.runtime != r {
+	if d == nil || d.self != d || d.runtime != r {
 		return nil, ErrForeignDevice
+	}
+	if d.closing {
+		return nil, ErrClosed
 	}
 	if _, exists := r.owned[d]; !exists {
 		return nil, ErrForeignDevice
 	}
-	return &Execution{device: d}, nil
+	return &Execution{device: d, options: options}, nil
 }
 
 // IsClosed reports whether the runtime no longer accepts new work. It returns
@@ -303,33 +356,14 @@ func (r *Runtime) Close() error {
 	r.active.Wait()
 
 	var errs []error
-	// No new streams/events can be published after the admission barrier.
+	// Device.Close arbitrates early release and drains its owned streams/events.
 	r.mu.Lock()
-	streams := make([]*Stream, 0, len(r.streams))
-	for s := range r.streams {
-		streams = append(streams, s)
-	}
-	events := make([]*streamEvent, 0, len(r.events))
-	for e := range r.events {
-		events = append(events, e)
-	}
+	opened := slices.Clone(r.opened)
 	r.mu.Unlock()
-	for _, s := range streams {
-		if err := s.Close(); err != nil {
+	for i := len(opened) - 1; i >= 0; i-- {
+		if err := opened[i].Close(); err != nil {
 			errs = append(errs, err)
 		}
-	}
-	for _, e := range events {
-		if err := e.Close(); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	for i := len(r.opened) - 1; i >= 0; i-- {
-		d := r.opened[i]
-		if err := d.handle.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("compute: close %s: %w", d.info.ID, err))
-		}
-		d.handle = nil
 	}
 	r.closeErr = errors.Join(errs...)
 	r.opened = nil

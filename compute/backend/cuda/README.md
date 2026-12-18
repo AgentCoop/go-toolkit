@@ -68,7 +68,7 @@ native kernel cannot be interrupted.
 Dot accumulates in the input precision and returns that precision. All norms
 accumulate and return float64, including float32 inputs. The fixed reduction
 order is deterministic for each variant, but the two GPU variants and the CPU
-serial loop may associate additions differently and need not be bit-identical. Norm1 and NormInf propagate NaN
+parallel or serial loop may associate additions differently and need not be bit-identical. Norm1 and NormInf propagate NaN
 even in the presence of infinity. Norm2 first computes max(abs(x)), then
 accumulates sum((x/scale)^2) for finite nonzero scale, and returns
 scale*sqrt(sum). NaN, infinity and zero are returned before division.
@@ -180,7 +180,7 @@ CUDA_REQUIRE_GPU=1 go test ./compute/backend/cuda -run '^$' \
   -bench '^BenchmarkReductionBackends$' -benchtime=70ms -count=3 -cpu="$(nproc)"
 ```
 
-CPU uses the existing serial reduction implementations; CUDAResident excludes
+CPU1 uses one worker; CPUAuto uses parallel reductions; CUDAResident excludes
 vector uploads, while CUDATransfer includes them. Initialization and module/
 scratch warmup are excluded. Both CUDA modes include synchronous execution
 and scalar readback. Reported MB/s counts logical input bytes, not actual GPU
@@ -225,3 +225,21 @@ for host publication and ownership rules.
 CUDA_REQUIRE_GPU=1 CUDA_CACHE_DISABLE=1 go test -count=1   ./compute/backend/cuda -run 'TestCUDAHardware(Stream|Async)'
 CUDA_REQUIRE_GPU=1 go test ./compute/backend/cuda -run '^$'   -bench '^BenchmarkCUDAStreamBatch$' -benchtime=200ms -count=3
 ```
+
+## Additional kernels and memory reuse
+
+FP32 and FP64 kernels also support Fill, AXPBY, Add/Sub/Mul/Div, Swap,
+Sum, Min/Max/ArgMin/ArgMax, GEMV/GEMM/GER/SYRK, triangular solves and
+canonical CSR SpMV/SpMM. Ordered extrema are synchronous. Triangular solves
+precheck non-unit diagonals; a singular matrix leaves the right-hand side
+unchanged. Asynchronous solve errors are deferred to a host completion
+boundary; already queued dependent work is not automatically cancelled.
+
+Each context caches resolved native function handles and retains bounded
+exact-size device allocations; pinned host staging is cached after DMA
+completion. The stream high-water marks trigger draining and reuse.
+See `MemoryOptions`, `Execution.MemoryStats` and `Execution.TrimMemory`.
+Native graph capture supports fixed AXPY/Scale sequences only; use
+`PrepareVectorGraph`, launch into an explicit stream, and close the graph.
+The native graph API is optional. These reference kernels are not
+architecture-tuned BLAS implementations.

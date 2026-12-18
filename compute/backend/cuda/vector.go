@@ -3,6 +3,7 @@ package cuda
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 
 	"go-toolkit/compute"
@@ -11,6 +12,8 @@ import (
 	"go-toolkit/compute/device"
 	"go-toolkit/compute/dispatch"
 	"go-toolkit/compute/memory"
+	"go-toolkit/compute/ops/linalg"
+	"go-toolkit/compute/ops/sparse"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
 )
@@ -45,7 +48,19 @@ func Kernels() backend.KernelProviderFunc {
 		if err := registerVector(r, vector.Float32(), "f32"); err != nil {
 			return err
 		}
-		return registerVector(r, vector.Float64(), "f64")
+		if err := registerVector(r, vector.Float64(), "f64"); err != nil {
+			return err
+		}
+		if err := registerLinalg(r, linalg.Float32(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float32, Layout: descriptor.Strided}, "f32"); err != nil {
+			return err
+		}
+		if err := registerLinalg(r, linalg.Float64(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float64, Layout: descriptor.Strided}, "f64"); err != nil {
+			return err
+		}
+		if err := registerSparse(r, sparse.Float32(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float32, Layout: descriptor.CSR}, "f32"); err != nil {
+			return err
+		}
+		return registerSparse(r, sparse.Float64(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float64, Layout: descriptor.CSR}, "f64")
 	}
 }
 func registerVector[T realNumber](r *dispatch.Registry, o vector.Operations[T], suffix string) error {
@@ -79,13 +94,22 @@ func registerVector[T realNumber](r *dispatch.Registry, o vector.Operations[T], 
 	})); err != nil {
 		return err
 	}
-	return registerReductions(r, key, o, suffix)
+	if err := registerReductions(r, key, o, suffix); err != nil {
+		return err
+	}
+	if err := registerExtended(r, key, o, suffix); err != nil {
+		return err
+	}
+	return registerExtrema(r, o, key, suffix)
 }
 func register[F any](r *dispatch.Registry, op dispatch.Operation[F], key dispatch.Key, fn F) error {
 	return dispatch.Register(r, op, key, dispatch.Candidate[F]{ID: "cuda-ptx", Driver: driverName, Requires: []device.Feature{vectorPTX}, Deterministic: true, Kernel: fn})
 }
 
 func runVector[T realNumber](ctx context.Context, k compute.KernelContext, name string, y, x view.Vector[T], alpha T) error {
+	return runVectorExtended(ctx, k, name, y, x, alpha, 0, nil)
+}
+func runVectorExtended[T realNumber](ctx context.Context, k compute.KernelContext, name string, y, x view.Vector[T], alpha, beta T, scalar *view.Vector[T]) error {
 	d, ok := k.Device().(*Device)
 	if !ok {
 		return backend.ErrUnsupportedCapability
@@ -108,9 +132,21 @@ func runVector[T realNumber](ctx context.Context, k compute.KernelContext, name 
 	if !ok || yb.dev != d || xb.dev != d {
 		return memory.ErrInvalidBuffer
 	}
+	var ab *buffer
+	if scalar != nil {
+		raw, err := k.Buffer(scalar.Buffer())
+		if err != nil {
+			return err
+		}
+		var ok bool
+		ab, ok = raw.(*buffer)
+		if !ok || ab.dev != d {
+			return memory.ErrInvalidBuffer
+		}
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed || yb.closed || xb.closed {
+	if d.closed || yb.closed || xb.closed || ab != nil && ab.closed {
 		return memory.ErrClosed
 	}
 	if err := ctx.Err(); err != nil {
@@ -132,11 +168,24 @@ func runVector[T realNumber](ctx context.Context, k compute.KernelContext, name 
 			return backend.ErrUnsupportedCapability
 		}
 		queue = s.handle
+	} else {
+		queue, err = d.synchronousQueueLocked()
+		if err != nil {
+			return err
+		}
 	}
 	size := view.DTypeOf[T]().Size()
-	return d.api.launch(d.handle, d.vectorModule.handle, name, launchArgs{
+	var aux uint64
+	if ab != nil {
+		aux = ab.ptr + uint64(scalar.Offset()*size)
+	}
+	err = d.launchLocked(&d.vectorModule, name, launchArgs{
 		stream: queue, n: y.Len(), ys: y.Stride(), xs: x.Stride(),
 		y: yb.ptr + uint64(y.Offset()*size), x: xb.ptr + uint64(x.Offset()*size),
-		alpha: float64(alpha), f32: size == 4,
+		alpha: float64(alpha), beta: float64(beta), aux: aux, f32: size == 4,
 	})
+	if k.NativeStream() == nil {
+		return errors.Join(err, d.waitQueueLocked(queue))
+	}
+	return err
 }

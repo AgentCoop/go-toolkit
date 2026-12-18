@@ -11,8 +11,8 @@ digraph architecture {
   views [label="compute/view\nTyped views over host slices\nor device buffers", fillcolor="#F1F5F9"];
   dispatch [label="compute/dispatch\nFrozen typed kernel registry\nOperation · device · dtype · layout", fillcolor="#EDE9FE", color="#8B5CF6"];
   exec [label="Execution / Stream\nSynchronous call or ordered queue\nEvents and runtime leases", fillcolor="#EDE9FE", color="#8B5CF6"];
-  cpu [label="CPU backend\nGo kernels + software streams\nMulticore writes; serial reductions", fillcolor="#DCFCE7", color="#16A34A"];
-  cuda [label="CUDA backend\nDriver API + JIT PTX kernels\nNative streams & events", fillcolor="#DCFCE7", color="#16A34A"];
+  cpu [label="CPU backend\nGo kernels + software streams\nParallel reductions · SIMD", fillcolor="#DCFCE7", color="#16A34A"];
+  cuda [label="CUDA backend\nDriver API + JIT PTX kernels\nNative streams · graphs · caches", fillcolor="#DCFCE7", color="#16A34A"];
   host [label="Host slices\nGo CPU memory", fillcolor="#F1F5F9"];
   gpu [label="Owned buffers\nGPU device memory", fillcolor="#F1F5F9"];
   {rank=same; ops; runtime;}

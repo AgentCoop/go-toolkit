@@ -16,8 +16,9 @@ import (
 
 // Provider discovers CUDA devices. Constructing it performs no native work.
 type Provider struct {
-	api          driverAPI
-	portableOnly bool
+	api           driverAPI
+	portableOnly  bool
+	memoryOptions *MemoryOptions
 }
 
 // New selects compatible optimized modules automatically.
@@ -25,7 +26,15 @@ func New() *Provider { return &Provider{api: platformDriver()} }
 
 // NewPortable uses only the baseline PTX modules, even when optimized
 // variants are eligible. Useful for comparing implementations and debugging.
-func NewPortable() *Provider        { return &Provider{api: platformDriver(), portableOnly: true} }
+func NewPortable() *Provider { return &Provider{api: platformDriver(), portableOnly: true} }
+
+// NewWithMemoryOptions configures the managed caches and per-stream staging limits.
+func NewWithMemoryOptions(options MemoryOptions) (*Provider, error) {
+	if err := options.validate(); err != nil {
+		return nil, err
+	}
+	return &Provider{api: platformDriver(), memoryOptions: &options}, nil
+}
 func (*Provider) Name() string      { return driverName }
 func (*Provider) Kind() device.Kind { return device.KindCUDA }
 
@@ -112,20 +121,32 @@ func (p *Provider) Open(ctx context.Context, id device.ID) (backend.Device, erro
 	if err = ctx.Err(); err != nil {
 		return nil, errors.Join(err, a.destroy(handle))
 	}
-	return &Device{api: a, handle: handle, gpu: g, portableOnly: p.portableOnly, info: infoFor(id.Ordinal, g)}, nil
+	options := DefaultMemoryOptions()
+	if p.memoryOptions != nil {
+		options = *p.memoryOptions
+	}
+	return &Device{api: a, handle: handle, gpu: g, portableOnly: p.portableOnly, info: infoFor(id.Ordinal, g),
+		memoryOptions: options, cache: deviceCache{limit: options.DeviceCacheBytes}, pinned: pinnedCache{limit: options.PinnedCacheBytes}}, nil
 }
 
 // Device owns a private CUDA context. Native calls are serialized under mu;
 // each call restores the previous OS-thread context before returning.
 type Device struct {
+	graphs             map[*VectorGraph]struct{}
 	mu                 sync.Mutex
 	api                driverAPI
 	handle             uintptr
+	syncQueue          uintptr
+	memoryOptions      MemoryOptions
+	cache              deviceCache
+	pinned             pinnedCache
 	vectorModule       loadedPTX
 	reductionModule    loadedPTX
 	gpu                gpuInfo
 	portableOnly       bool
 	reductionWorkspace uint64
+	extremaWorkspace   uint64
+	triangularStatus   uint64
 	failedStaging      []*stagedTransfer
 	info               device.Info
 	closed             bool
@@ -153,7 +174,24 @@ func (d *Device) Close() error {
 			}
 		}
 	}
+	var graphErr error
+	for g := range d.graphs {
+		graphErr = errors.Join(graphErr, g.closeLocked(false))
+	}
+	var queueErr error
+	if d.syncQueue != 0 {
+		queueErr = d.api.(streamDriver).destroyStream(d.handle, d.syncQueue)
+		d.syncQueue = 0
+	}
+	// Cached device blocks are owned by the context. Pinned memory is not.
+	var poolErr error
+	if api, ok := d.api.(transferDriver); ok {
+		poolErr = d.pinned.trim(api, d.handle)
+	}
 	destroyErr := d.api.destroy(d.handle)
+	if destroyErr == nil {
+		d.cache = deviceCache{}
+	}
 	if destroyErr == nil && len(d.failedStaging) != 0 {
 		// Only after successful destruction is the failed context no longer
 		// able to reference these host allocations.
@@ -162,7 +200,7 @@ func (d *Device) Close() error {
 		}
 		d.failedStaging = nil
 	}
-	d.closeErr = errors.Join(stagingErr, destroyErr)
+	d.closeErr = errors.Join(stagingErr, graphErr, queueErr, poolErr, destroyErr)
 	return d.closeErr
 }
 
@@ -180,7 +218,7 @@ func (d *Device) Allocate(ctx context.Context, size int) (memory.Buffer, error) 
 	}
 	b := &buffer{dev: d, size: size}
 	if size != 0 {
-		ptr, err := d.api.alloc(d.handle, size)
+		ptr, err := d.allocBufferLocked(size)
 		if err != nil {
 			return nil, err
 		}
@@ -212,7 +250,7 @@ func (b *buffer) Close() error {
 	}
 	b.closed = true
 	if !d.closed && b.size != 0 {
-		b.closeErr = d.api.free(d.handle, b.ptr)
+		b.closeErr = d.retireBufferLocked(b.ptr, b.size)
 	}
 	return b.closeErr
 }
@@ -250,3 +288,26 @@ var (
 	_ memory.Allocator = (*Device)(nil)
 	_ memory.Buffer    = (*buffer)(nil)
 )
+
+// synchronousQueueLocked returns a private nonblocking queue. Drivers that
+// only implement the legacy synchronous seam retain their original behavior.
+func (d *Device) synchronousQueueLocked() (uintptr, error) {
+	api, ok := d.api.(streamDriver)
+	if !ok {
+		return 0, nil
+	}
+	if d.syncQueue == 0 {
+		h, err := api.createStream(d.handle)
+		if err != nil {
+			return 0, err
+		}
+		d.syncQueue = h
+	}
+	return d.syncQueue, nil
+}
+func (d *Device) waitQueueLocked(queue uintptr) error {
+	if queue == 0 {
+		return nil
+	}
+	return d.api.(streamDriver).syncStream(d.handle, queue)
+}

@@ -1,6 +1,10 @@
 package dispatch
 
-import "fmt"
+import (
+	"fmt"
+	"go-toolkit/compute/descriptor"
+	"go-toolkit/compute/device"
+)
 
 // Resolve validates the request and its key, then returns the first eligible
 // candidate in the frozen registry's deterministic order. It never invokes a
@@ -49,13 +53,32 @@ func Resolve[F any](r *Registry, op Operation[F], key Key, request Request) (F, 
 }
 
 func (c candidateEntry) eligible(q Request) bool {
-	if c.driver != "" && c.driver != q.Device.ID.Driver || q.Deterministic && !c.deterministic {
+	if !c.eligibleDevice(q.Device, q.Deterministic) {
 		return false
 	}
-	for _, feature := range c.requires {
-		if !q.Device.HasFeature(feature) {
+	if c.supportsVector != nil {
+		var local [3]VectorOperand
+		ops := local[:0]
+		for _, d := range q.Operands {
+			if len(d.Shape) != 1 || len(d.Strides) != 1 || d.Layout != descriptor.Strided {
+				return false
+			}
+			ops = append(ops, VectorOperand{DType: d.DType, Length: d.Shape[0], Stride: d.Strides[0]})
+		}
+		if !c.supportsVector(ops) {
 			return false
 		}
 	}
 	return c.supports == nil || c.supports(q)
+}
+func (c candidateEntry) eligibleDevice(info device.Info, deterministic bool) bool {
+	if c.driver != "" && c.driver != info.ID.Driver || deterministic && !c.deterministic {
+		return false
+	}
+	for _, feature := range c.requires {
+		if !info.HasFeature(feature) {
+			return false
+		}
+	}
+	return true
 }

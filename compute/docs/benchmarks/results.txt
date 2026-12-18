@@ -1,176 +1,255 @@
-2026-12-18T23:06:50+03:00
+2026-12-18T23:58:03+03:00
 go version go1.24.0 linux/amd64
 CPU(s):                                  16
 Model name:                              AMD Ryzen 7 8700F 8-Core Processor
-Thread(s) per core:                      2
 Core(s) per socket:                      8
 Quadro P2000, 580.196.11, 5120 MiB
-d1c060a
-
-AXPY: FP32/FP64, 3 samples
+3d06e75
+Refactored working tree (uncommitted)
 goos: linux
 goarch: amd64
 pkg: go-toolkit/compute/backend/cuda
-cpu: AMD Ryzen 7 8700F 8-Core Processor             
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CPU1-16         	  146624	       819.8 ns/op	14988.68 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CPU1-16         	  142222	       790.1 ns/op	15552.23 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CPU1-16         	  143454	       811.9 ns/op	15135.60 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUAuto-16      	  141766	       804.0 ns/op	15282.71 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUAuto-16      	  143564	       832.8 ns/op	14755.70 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUAuto-16      	  132878	       799.9 ns/op	15362.61 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDAResident-16 	   15303	      7835 ns/op	1568.38 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDAResident-16 	   14984	      8104 ns/op	1516.36 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDAResident-16 	   15212	      7789 ns/op	1577.63 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDATransfer-16 	    4190	     30028 ns/op	 409.22 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDATransfer-16 	    3668	     30309 ns/op	 405.43 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDATransfer-16 	    4089	     29278 ns/op	 419.70 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPU1-16      	     279	    424606 ns/op	29634.33 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPU1-16      	     260	    456323 ns/op	27574.59 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPU1-16      	     271	    425547 ns/op	29568.78 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUAuto-16   	    1040	    107492 ns/op	117058.71 MB/s	    1083 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUAuto-16   	    1094	    110829 ns/op	113534.76 MB/s	    1057 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUAuto-16   	    1060	    109529 ns/op	114881.98 MB/s	    1049 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDAResident-16         	    1036	    119746 ns/op	105080.18 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDAResident-16         	    1026	    190660 ns/op	65996.76 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDAResident-16         	     933	    120681 ns/op	104265.53 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDATransfer-16         	      52	   2328970 ns/op	5402.78 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDATransfer-16         	      52	   2243690 ns/op	5608.13 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDATransfer-16         	      52	   2240361 ns/op	5616.47 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPU1-16                 	      33	   3498433 ns/op	28773.83 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPU1-16                 	      34	   3441365 ns/op	29250.98 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPU1-16                 	      33	   3491728 ns/op	28829.08 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUAuto-16              	      67	   1678783 ns/op	59962.06 MB/s	    1048 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUAuto-16              	      69	   1689320 ns/op	59588.07 MB/s	    1048 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUAuto-16              	      66	   1672075 ns/op	60202.63 MB/s	    1048 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDAResident-16         	     141	    866372 ns/op	116189.40 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDAResident-16         	     141	    844233 ns/op	119236.37 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDAResident-16         	     135	    847456 ns/op	118782.94 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDATransfer-16         	       7	  16325093 ns/op	6166.17 MB/s	     241 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDATransfer-16         	       7	  16272626 ns/op	6186.05 MB/s	     241 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDATransfer-16         	       7	  16336145 ns/op	6162.00 MB/s	     241 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CPU1-16                    	  142477	       819.4 ns/op	29994.47 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CPU1-16                    	  145774	       845.9 ns/op	29052.48 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CPU1-16                    	  136831	       816.4 ns/op	30103.25 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUAuto-16                 	  142393	       827.7 ns/op	29690.46 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUAuto-16                 	  143936	       805.2 ns/op	30521.91 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUAuto-16                 	  127516	       811.2 ns/op	30295.11 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDAResident-16            	   18265	      6495 ns/op	3783.67 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDAResident-16            	   17780	      6429 ns/op	3822.60 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDAResident-16            	   18488	      6314 ns/op	3892.61 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDATransfer-16            	    4377	     28132 ns/op	 873.58 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDATransfer-16            	    4332	     28382 ns/op	 865.89 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDATransfer-16            	    3781	     28640 ns/op	 858.09 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPU1-16                 	     267	    444855 ns/op	56570.82 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPU1-16                 	     266	    455184 ns/op	55287.16 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPU1-16                 	     266	    444399 ns/op	56628.95 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUAuto-16              	    1058	    122137 ns/op	206046.70 MB/s	    1049 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUAuto-16              	     987	    127511 ns/op	197362.59 MB/s	    1050 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUAuto-16              	     974	    118900 ns/op	211654.85 MB/s	    1048 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDAResident-16         	     513	    222402 ns/op	113154.56 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDAResident-16         	     531	    231233 ns/op	108833.03 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDAResident-16         	     484	    239199 ns/op	105208.87 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDATransfer-16         	      27	   4251459 ns/op	5919.34 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDATransfer-16         	      27	   4252357 ns/op	5918.09 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDATransfer-16         	      27	   4227753 ns/op	5952.53 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPU1-16                 	      25	   4536194 ns/op	44382.27 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPU1-16                 	      27	   4526541 ns/op	44476.92 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPU1-16                 	      24	   4429354 ns/op	45452.81 MB/s	     224 B/op	       6 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUAuto-16              	      33	   3807209 ns/op	52880.37 MB/s	    1049 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUAuto-16              	      32	   3781460 ns/op	53240.43 MB/s	    1049 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUAuto-16              	      32	   3686748 ns/op	54608.18 MB/s	    1050 B/op	      39 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDAResident-16         	      70	   1784045 ns/op	112848.36 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDAResident-16         	      72	   1662366 ns/op	121108.47 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDAResident-16         	      69	   1751836 ns/op	114923.22 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDATransfer-16         	       4	  32284956 ns/op	6235.93 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDATransfer-16         	       4	  32419715 ns/op	6210.00 MB/s	     240 B/op	       8 allocs/op
-BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDATransfer-16         	       4	  32362946 ns/op	6220.90 MB/s	     240 B/op	       8 allocs/op
+cpu: AMD Ryzen 7 8700F 8-Core Processor
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPUPortable1-16         	  393410	       324.7 ns/op	 591.32 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPUPortable1-16         	  312747	       331.5 ns/op	 579.17 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPUPortable1-16         	  347312	       332.9 ns/op	 576.77 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPU1-16                 	  336266	       354.0 ns/op	 542.33 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPU1-16                 	  305646	       353.0 ns/op	 543.85 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPU1-16                 	  314508	       350.7 ns/op	 547.45 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPUAuto-16              	  316084	       359.8 ns/op	 533.64 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPUAuto-16              	  322278	       364.6 ns/op	 526.63 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CPUAuto-16              	  328412	       352.5 ns/op	 544.65 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CUDAResident-16         	   16240	      7386 ns/op	  25.99 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CUDAResident-16         	   15984	      7631 ns/op	  25.16 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CUDAResident-16         	   16221	      7179 ns/op	  26.74 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CUDATransfer-16         	    4376	     27645 ns/op	   6.95 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CUDATransfer-16         	    4080	     27116 ns/op	   7.08 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=16/CUDATransfer-16         	    4536	     26742 ns/op	   7.18 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUPortable1-16       	  152828	       764.2 ns/op	16079.93 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUPortable1-16       	  148999	       782.0 ns/op	15713.26 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUPortable1-16       	  149440	       764.2 ns/op	16079.02 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPU1-16               	  332756	       362.5 ns/op	33895.32 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPU1-16               	  276622	       364.5 ns/op	33707.83 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPU1-16               	  309001	       350.3 ns/op	35077.88 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUAuto-16            	  292892	       362.8 ns/op	33865.87 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUAuto-16            	  325732	       357.8 ns/op	34347.81 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CPUAuto-16            	  318426	       357.7 ns/op	34348.60 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDAResident-16       	   15678	      7757 ns/op	1584.16 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDAResident-16       	   15519	      7612 ns/op	1614.19 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDAResident-16       	   15566	      7721 ns/op	1591.52 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDATransfer-16       	    3640	     33161 ns/op	 370.55 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDATransfer-16       	    3524	     32902 ns/op	 373.47 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1024/CUDATransfer-16       	    3592	     33993 ns/op	 361.49 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUPortable1-16    	     277	    424564 ns/op	29637.24 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUPortable1-16    	     282	    429880 ns/op	29270.79 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUPortable1-16    	     271	    440322 ns/op	28576.64 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPU1-16            	    1454	     76313 ns/op	164886.23 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPU1-16            	    1610	     75002 ns/op	167767.38 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPU1-16            	    1465	     77152 ns/op	163091.58 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUAuto-16         	    2670	     37785 ns/op	333014.27 MB/s	     766 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUAuto-16         	    2944	     37643 ns/op	334271.22 MB/s	     759 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CPUAuto-16         	    2875	     39054 ns/op	322191.06 MB/s	     756 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDAResident-16    	     985	    121794 ns/op	103313.25 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDAResident-16    	     954	    118524 ns/op	106163.46 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDAResident-16    	    1035	    118221 ns/op	106435.10 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDATransfer-16    	      55	   2183826 ns/op	5761.87 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDATransfer-16    	      52	   2176701 ns/op	5780.73 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=1048576/CUDATransfer-16    	      55	   2158993 ns/op	5828.14 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUPortable1-16    	      33	   3498206 ns/op	28775.69 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUPortable1-16    	      34	   3525123 ns/op	28555.97 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUPortable1-16    	      34	   3532776 ns/op	28494.11 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPU1-16            	      64	   1696952 ns/op	59320.05 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPU1-16            	      64	   1703361 ns/op	59096.87 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPU1-16            	      67	   1644960 ns/op	61194.96 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUAuto-16         	      72	   1672557 ns/op	60185.26 MB/s	    1274 B/op	      22 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUAuto-16         	      70	   1658769 ns/op	60685.55 MB/s	     782 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CPUAuto-16         	      74	   1651147 ns/op	60965.69 MB/s	     757 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDAResident-16    	     138	    849325 ns/op	118521.53 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDAResident-16    	     141	    865463 ns/op	116311.45 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDAResident-16    	     140	    853259 ns/op	117975.03 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDATransfer-16    	       7	  16290542 ns/op	6179.25 MB/s	     145 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDATransfer-16    	       7	  16294176 ns/op	6177.87 MB/s	     145 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP32/AXPY/n=8388608/CUDATransfer-16    	       7	  16296378 ns/op	6177.03 MB/s	     145 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPUPortable1-16         	  332950	       332.3 ns/op	1155.63 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPUPortable1-16         	  308376	       344.0 ns/op	1116.25 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPUPortable1-16         	  365379	       328.5 ns/op	1169.11 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPU1-16                 	  290775	       365.3 ns/op	1051.33 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPU1-16                 	  287324	       357.2 ns/op	1075.10 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPU1-16                 	  324885	       359.5 ns/op	1068.04 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPUAuto-16              	  291351	       362.8 ns/op	1058.51 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPUAuto-16              	  314929	       362.6 ns/op	1059.13 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CPUAuto-16              	  315228	       379.8 ns/op	1011.12 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CUDAResident-16         	   19473	      6109 ns/op	  62.86 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CUDAResident-16         	   19416	      6323 ns/op	  60.73 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CUDAResident-16         	   19470	      6255 ns/op	  61.39 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CUDATransfer-16         	    5233	     23057 ns/op	  16.65 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CUDATransfer-16         	    4948	     23645 ns/op	  16.24 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=16/CUDATransfer-16         	    5067	     23576 ns/op	  16.29 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUPortable1-16       	  144972	       777.8 ns/op	31597.31 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUPortable1-16       	  151975	       782.2 ns/op	31418.24 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUPortable1-16       	  156406	       776.9 ns/op	31633.01 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPU1-16               	  251421	       402.5 ns/op	61062.31 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPU1-16               	  300612	       399.3 ns/op	61552.28 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPU1-16               	  300843	       403.3 ns/op	60935.98 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUAuto-16            	  257187	       400.0 ns/op	61437.45 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUAuto-16            	  324643	       395.7 ns/op	62111.74 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CPUAuto-16            	  275020	       401.4 ns/op	61225.17 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDAResident-16       	   19482	      6130 ns/op	4009.18 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDAResident-16       	   18744	      6324 ns/op	3886.08 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDAResident-16       	   19063	      6121 ns/op	4014.86 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDATransfer-16       	    4264	     28397 ns/op	 865.46 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDATransfer-16       	    4292	     28937 ns/op	 849.30 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1024/CUDATransfer-16       	    4078	     29223 ns/op	 840.99 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUPortable1-16    	     266	    453224 ns/op	55526.19 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUPortable1-16    	     268	    466325 ns/op	53966.33 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUPortable1-16    	     267	    461279 ns/op	54556.66 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPU1-16            	     391	    284592 ns/op	88427.82 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPU1-16            	     488	    240752 ns/op	104530.05 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPU1-16            	     502	    266341 ns/op	94487.13 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUAuto-16         	    1640	     70873 ns/op	355083.18 MB/s	     770 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUAuto-16         	    1659	     72947 ns/op	344988.88 MB/s	     764 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CPUAuto-16         	    1441	     71059 ns/op	354156.25 MB/s	     756 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDAResident-16    	     543	    221599 ns/op	113564.59 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDAResident-16    	     554	    226401 ns/op	111156.08 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDAResident-16    	     529	    222381 ns/op	113165.19 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDATransfer-16    	      27	   4215937 ns/op	5969.21 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDATransfer-16    	      27	   4239155 ns/op	5936.52 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=1048576/CUDATransfer-16    	      27	   4203748 ns/op	5986.52 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUPortable1-16    	      30	   4272612 ns/op	47120.27 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUPortable1-16    	      27	   4131287 ns/op	48732.18 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUPortable1-16    	      25	   4080884 ns/op	49334.07 MB/s	     160 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPU1-16            	      32	   3710564 ns/op	54257.67 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPU1-16            	      32	   3722173 ns/op	54088.45 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPU1-16            	      32	   3696392 ns/op	54465.70 MB/s	     176 B/op	       3 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUAuto-16         	      33	   3732586 ns/op	53937.56 MB/s	     759 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUAuto-16         	      33	   3728009 ns/op	54003.78 MB/s	     758 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CPUAuto-16         	      32	   3751289 ns/op	53668.65 MB/s	     758 B/op	      21 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDAResident-16    	      69	   1672630 ns/op	120365.31 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDAResident-16    	      69	   1732859 ns/op	116181.77 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDAResident-16    	      69	   1681411 ns/op	119736.70 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDATransfer-16    	       4	  32304882 ns/op	6232.08 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDATransfer-16    	       4	  32244228 ns/op	6243.80 MB/s	     144 B/op	       4 allocs/op
+BenchmarkVectorBackends/FP64/AXPY/n=8388608/CUDATransfer-16    	       4	  32344503 ns/op	6224.45 MB/s	     144 B/op	       4 allocs/op
 PASS
-ok  	go-toolkit/compute/backend/cuda	14.206s
-
-Reductions: FP64 Dot and Norm2, 3 samples
+ok  	go-toolkit/compute/backend/cuda	21.629s
 goos: linux
 goarch: amd64
 pkg: go-toolkit/compute/backend/cuda
-cpu: AMD Ryzen 7 8700F 8-Core Processor             
-BenchmarkReductionBackends/FP64/Dot/n=65536/CPU-16         	     738	    159450 ns/op	6576.23 MB/s	     144 B/op	       5 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CPU-16         	     733	    159305 ns/op	6582.19 MB/s	     144 B/op	       5 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CPU-16         	     691	    161296 ns/op	6500.94 MB/s	     144 B/op	       5 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CUDAResident-16         	    3079	     42108 ns/op	24901.81 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CUDAResident-16         	    2563	     43191 ns/op	24277.50 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CUDAResident-16         	    3045	     44575 ns/op	23523.98 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CUDATransfer-16         	     442	    265735 ns/op	3945.95 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CUDATransfer-16         	     453	    277362 ns/op	3780.53 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=65536/CUDATransfer-16         	     464	    261223 ns/op	4014.10 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CPU-16                	      46	   2521163 ns/op	6654.55 MB/s	     144 B/op	       5 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CPU-16                	      45	   2529804 ns/op	6631.82 MB/s	     144 B/op	       5 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CPU-16                	      46	   2518054 ns/op	6662.77 MB/s	     144 B/op	       5 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDAResident-16       	     680	    180129 ns/op	93140.06 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDAResident-16       	     679	    171448 ns/op	97856.04 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDAResident-16       	     726	    183353 ns/op	91502.15 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDATransfer-16       	      42	   2885638 ns/op	5814.04 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDATransfer-16       	      40	   2866510 ns/op	5852.84 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDATransfer-16       	      42	   2840305 ns/op	5906.84 MB/s	     280 B/op	      11 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CPU-16                	     598	    201059 ns/op	2607.63 MB/s	     128 B/op	       3 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CPU-16                	     580	    203186 ns/op	2580.33 MB/s	     128 B/op	       3 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CPU-16                	     583	    201833 ns/op	2597.64 MB/s	     128 B/op	       3 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDAResident-16       	    1094	    110261 ns/op	4754.98 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDAResident-16       	    1095	    115482 ns/op	4539.98 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDAResident-16       	    1069	    116294 ns/op	4508.30 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDATransfer-16       	     532	    229340 ns/op	2286.07 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDATransfer-16       	     537	    258493 ns/op	2028.25 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDATransfer-16       	     535	    225730 ns/op	2322.63 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPU-16              	      32	   3339051 ns/op	2512.27 MB/s	     128 B/op	       3 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPU-16              	      37	   3282446 ns/op	2555.60 MB/s	     128 B/op	       3 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPU-16              	      36	   3234774 ns/op	2593.26 MB/s	     128 B/op	       3 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDAResident-16     	     176	    687315 ns/op	12204.90 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDAResident-16     	     176	    671063 ns/op	12500.47 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDAResident-16     	     181	    675987 ns/op	12409.42 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDATransfer-16     	      60	   2075019 ns/op	4042.66 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDATransfer-16     	      61	   2039824 ns/op	4112.42 MB/s	     368 B/op	      12 allocs/op
-BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDATransfer-16     	      61	   1979385 ns/op	4237.99 MB/s	     368 B/op	      12 allocs/op
+cpu: AMD Ryzen 7 8700F 8-Core Processor
+BenchmarkReductionBackends/FP64/Dot/n=65536/CPU1-16         	    2806	     41218 ns/op	25439.96 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CPU1-16         	    2491	     40930 ns/op	25619.02 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CPU1-16         	    2647	     41004 ns/op	25572.78 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CPUAuto-16      	    2420	     51436 ns/op	20386.21 MB/s	     352 B/op	      11 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CPUAuto-16      	    2306	     51530 ns/op	20348.75 MB/s	     352 B/op	      11 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CPUAuto-16      	    2019	     56914 ns/op	18423.86 MB/s	     353 B/op	      11 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CUDAResident-16 	    2958	     35161 ns/op	29822.02 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CUDAResident-16 	    3620	     34851 ns/op	30087.79 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CUDAResident-16 	    3661	     34148 ns/op	30706.55 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CUDATransfer-16 	     495	    246097 ns/op	4260.83 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CUDATransfer-16 	     486	    249961 ns/op	4194.96 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=65536/CUDATransfer-16 	     475	    248023 ns/op	4227.73 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CPU1-16       	     181	    644009 ns/op	26051.20 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CPU1-16       	     184	    642762 ns/op	26101.74 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CPU1-16       	     184	    638664 ns/op	26269.26 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CPUAuto-16    	    1008	    121302 ns/op	138309.87 MB/s	    1038 B/op	      39 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CPUAuto-16    	     993	    118940 ns/op	141055.65 MB/s	    1048 B/op	      39 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CPUAuto-16    	    1016	    119210 ns/op	140736.82 MB/s	    1024 B/op	      39 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDAResident-16         	     746	    154836 ns/op	108355.06 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDAResident-16         	     736	    159156 ns/op	105413.63 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDAResident-16         	     739	    154871 ns/op	108330.40 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDATransfer-16         	      42	   2840304 ns/op	5906.84 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDATransfer-16         	      42	   2858589 ns/op	5869.06 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Dot/n=1048576/CUDATransfer-16         	      42	   2865259 ns/op	5855.39 MB/s	     184 B/op	       7 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CPU1-16                 	     594	    205668 ns/op	2549.20 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CPU1-16                 	     578	    201947 ns/op	2596.17 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CPU1-16                 	     552	    202658 ns/op	2587.06 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CPUAuto-16              	     733	    163727 ns/op	3202.22 MB/s	     412 B/op	      11 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CPUAuto-16              	     723	    165262 ns/op	3172.46 MB/s	     412 B/op	      11 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CPUAuto-16              	     699	    164706 ns/op	3183.17 MB/s	     412 B/op	      11 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDAResident-16         	    1184	    101274 ns/op	5176.94 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDAResident-16         	    1232	     99328 ns/op	5278.33 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDAResident-16         	    1226	     99282 ns/op	5280.77 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDATransfer-16         	     597	    207158 ns/op	2530.86 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDATransfer-16         	     561	    207123 ns/op	2531.28 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=65536/CUDATransfer-16         	     571	    205314 ns/op	2553.59 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPU1-16               	      37	   3242056 ns/op	2587.43 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPU1-16               	      37	   3253022 ns/op	2578.71 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPU1-16               	      37	   3272969 ns/op	2563.00 MB/s	     168 B/op	       4 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPUAuto-16            	     219	    529446 ns/op	15844.11 MB/s	    1532 B/op	      39 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPUAuto-16            	     213	    543796 ns/op	15426.01 MB/s	    1532 B/op	      39 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CPUAuto-16            	     225	    546448 ns/op	15351.15 MB/s	    1532 B/op	      39 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDAResident-16       	     193	    631331 ns/op	13287.18 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDAResident-16       	     190	    638921 ns/op	13129.34 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDAResident-16       	     190	    626659 ns/op	13386.25 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDATransfer-16       	      61	   1954688 ns/op	4291.53 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDATransfer-16       	      61	   1986017 ns/op	4223.83 MB/s	     288 B/op	      10 allocs/op
+BenchmarkReductionBackends/FP64/Norm2/n=1048576/CUDATransfer-16       	      61	   1957957 ns/op	4284.37 MB/s	     288 B/op	      10 allocs/op
 PASS
-ok  	go-toolkit/compute/backend/cuda	5.656s
-
-Stream batches: 3 samples
+ok  	go-toolkit/compute/backend/cuda	7.372s
 goos: linux
 goarch: amd64
 pkg: go-toolkit/compute/backend/cuda
-cpu: AMD Ryzen 7 8700F 8-Core Processor             
-BenchmarkCUDAStreamBatch/N=1024/Batch=1/Sync-16         	   17710	      6765 ns/op	2421.93 MB/s	      6765 ns/kernel	     232 B/op	       6 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=1/Sync-16         	   17502	      6580 ns/op	2489.98 MB/s	      6580 ns/kernel	     232 B/op	       6 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=1/Sync-16         	   17240	      6868 ns/op	2385.57 MB/s	      6868 ns/kernel	     232 B/op	       6 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=1/Async-16        	   17748	      6374 ns/op	2570.48 MB/s	      6374 ns/kernel	     472 B/op	       9 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=1/Async-16        	   15692	      7513 ns/op	2180.62 MB/s	      7513 ns/kernel	     472 B/op	       9 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=1/Async-16        	   18778	      6179 ns/op	2651.44 MB/s	      6179 ns/kernel	     472 B/op	       9 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=32/Sync-16        	     544	    236000 ns/op	2221.56 MB/s	      7375 ns/kernel	    7424 B/op	     192 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=32/Sync-16        	     549	    208696 ns/op	2512.21 MB/s	      6522 ns/kernel	    7424 B/op	     192 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=32/Sync-16        	     553	    221325 ns/op	2368.86 MB/s	      6916 ns/kernel	    7424 B/op	     192 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=32/Async-16       	    1575	     73012 ns/op	7180.88 MB/s	      2282 ns/kernel	   15104 B/op	     288 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=32/Async-16       	    1432	     75122 ns/op	6979.13 MB/s	      2348 ns/kernel	   15104 B/op	     288 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=32/Async-16       	    1443	     73644 ns/op	7119.24 MB/s	      2301 ns/kernel	   15104 B/op	     288 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=128/Sync-16       	     133	    849105 ns/op	2469.84 MB/s	      6634 ns/kernel	   29696 B/op	     768 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=128/Sync-16       	     141	    802011 ns/op	2614.87 MB/s	      6266 ns/kernel	   29696 B/op	     768 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=128/Sync-16       	     136	    845927 ns/op	2479.12 MB/s	      6609 ns/kernel	   29696 B/op	     768 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=128/Async-16      	     403	    266082 ns/op	7881.59 MB/s	      2079 ns/kernel	   60416 B/op	    1152 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=128/Async-16      	     428	    277087 ns/op	7568.57 MB/s	      2165 ns/kernel	   60416 B/op	    1152 allocs/op
-BenchmarkCUDAStreamBatch/N=1024/Batch=128/Async-16      	     436	    278746 ns/op	7523.51 MB/s	      2178 ns/kernel	   60416 B/op	    1152 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Sync-16      	     742	    163816 ns/op	102414.78 MB/s	    163816 ns/kernel	     232 B/op	       6 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Sync-16      	     754	    154037 ns/op	108916.46 MB/s	    154037 ns/kernel	     232 B/op	       6 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Sync-16      	     799	    155086 ns/op	108179.83 MB/s	    155086 ns/kernel	     232 B/op	       6 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Async-16     	     775	    157422 ns/op	106574.56 MB/s	    157422 ns/kernel	     472 B/op	       9 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Async-16     	     754	    152526 ns/op	109995.82 MB/s	    152526 ns/kernel	     472 B/op	       9 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Async-16     	     798	    153484 ns/op	109309.40 MB/s	    153484 ns/kernel	     472 B/op	       9 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Sync-16     	      25	   4982499 ns/op	107751.34 MB/s	    155703 ns/kernel	    7424 B/op	     192 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Sync-16     	      24	   5078060 ns/op	105723.63 MB/s	    158689 ns/kernel	    7424 B/op	     192 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Sync-16     	      21	   5161114 ns/op	104022.29 MB/s	    161285 ns/kernel	    7424 B/op	     192 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Async-16    	      22	   4682813 ns/op	114647.08 MB/s	    146338 ns/kernel	   15104 B/op	     288 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Async-16    	      24	   4718759 ns/op	113773.75 MB/s	    147461 ns/kernel	   15104 B/op	     288 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Async-16    	      22	   4796965 ns/op	111918.87 MB/s	    149905 ns/kernel	   15104 B/op	     288 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Sync-16    	       5	  20397078 ns/op	105283.89 MB/s	    159352 ns/kernel	   29696 B/op	     768 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Sync-16    	       5	  22817363 ns/op	94116.21 MB/s	    178261 ns/kernel	   29696 B/op	     768 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Sync-16    	       6	  19911759 ns/op	107850.02 MB/s	    155561 ns/kernel	   29696 B/op	     768 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Async-16   	       6	  19315140 ns/op	111181.37 MB/s	    150900 ns/kernel	   60416 B/op	    1152 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Async-16   	       6	  18519085 ns/op	115960.57 MB/s	    144680 ns/kernel	   60416 B/op	    1152 allocs/op
-BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Async-16   	       6	  18227274 ns/op	117817.05 MB/s	    142401 ns/kernel	   60416 B/op	    1152 allocs/op
+cpu: AMD Ryzen 7 8700F 8-Core Processor
+BenchmarkCUDAStreamBatch/N=1024/Batch=1/Sync-16         	   20162	      5899 ns/op	2777.35 MB/s	      5899 ns/kernel	     152 B/op	       4 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=1/Sync-16         	   19160	      6078 ns/op	2695.46 MB/s	      6078 ns/kernel	     152 B/op	       4 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=1/Sync-16         	   19735	      5918 ns/op	2768.31 MB/s	      5918 ns/kernel	     152 B/op	       4 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=1/Async-16        	   19180	      6194 ns/op	2645.02 MB/s	      6194 ns/kernel	     392 B/op	       7 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=1/Async-16        	   19261	      6156 ns/op	2661.45 MB/s	      6156 ns/kernel	     392 B/op	       7 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=1/Async-16        	   19308	      6067 ns/op	2700.35 MB/s	      6067 ns/kernel	     392 B/op	       7 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=32/Sync-16        	     620	    195379 ns/op	2683.44 MB/s	      6106 ns/kernel	    4864 B/op	     128 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=32/Sync-16        	     602	    196835 ns/op	2663.58 MB/s	      6151 ns/kernel	    4864 B/op	     128 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=32/Sync-16        	     603	    191850 ns/op	2732.80 MB/s	      5995 ns/kernel	    4864 B/op	     128 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=32/Async-16       	    1965	     64905 ns/op	8077.81 MB/s	      2028 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=32/Async-16       	    1736	     66644 ns/op	7866.97 MB/s	      2083 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=32/Async-16       	    1858	     66138 ns/op	7927.17 MB/s	      2067 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=128/Sync-16       	     156	    764613 ns/op	2742.76 MB/s	      5974 ns/kernel	   19456 B/op	     512 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=128/Sync-16       	     157	    783066 ns/op	2678.13 MB/s	      6118 ns/kernel	   19456 B/op	     512 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=128/Sync-16       	     152	    763823 ns/op	2745.60 MB/s	      5967 ns/kernel	   19456 B/op	     512 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=128/Async-16      	     440	    244238 ns/op	8586.50 MB/s	      1908 ns/kernel	   50176 B/op	     896 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=128/Async-16      	     445	    249151 ns/op	8417.21 MB/s	      1946 ns/kernel	   50176 B/op	     896 allocs/op
+BenchmarkCUDAStreamBatch/N=1024/Batch=128/Async-16      	     481	    250644 ns/op	8367.05 MB/s	      1958 ns/kernel	   50176 B/op	     896 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Sync-16      	     804	    152984 ns/op	109666.69 MB/s	    152984 ns/kernel	     152 B/op	       4 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Sync-16      	     764	    152287 ns/op	110168.29 MB/s	    152287 ns/kernel	     152 B/op	       4 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Sync-16      	     723	    154918 ns/op	108297.33 MB/s	    154918 ns/kernel	     152 B/op	       4 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Async-16     	     777	    153329 ns/op	109420.01 MB/s	    153329 ns/kernel	     392 B/op	       7 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Async-16     	     764	    152346 ns/op	110125.64 MB/s	    152346 ns/kernel	     392 B/op	       7 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=1/Async-16     	     768	    155282 ns/op	108043.26 MB/s	    155282 ns/kernel	     392 B/op	       7 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Sync-16     	      24	   5004556 ns/op	107276.43 MB/s	    156392 ns/kernel	    4864 B/op	     128 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Sync-16     	      24	   4892256 ns/op	109738.91 MB/s	    152883 ns/kernel	    4864 B/op	     128 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Sync-16     	      24	   4864302 ns/op	110369.56 MB/s	    152009 ns/kernel	    4864 B/op	     128 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Async-16    	      26	   4582224 ns/op	117163.84 MB/s	    143194 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Async-16    	      26	   4593707 ns/op	116870.96 MB/s	    143553 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=32/Async-16    	      26	   4518344 ns/op	118820.28 MB/s	    141198 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Sync-16    	       6	  19806854 ns/op	108421.24 MB/s	    154741 ns/kernel	   19456 B/op	     512 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Sync-16    	       6	  19913307 ns/op	107841.64 MB/s	    155573 ns/kernel	   19456 B/op	     512 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Sync-16    	       6	  19523832 ns/op	109992.94 MB/s	    152530 ns/kernel	   19456 B/op	     512 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Async-16   	       6	  18393699 ns/op	116751.05 MB/s	    143701 ns/kernel	   50176 B/op	     896 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Async-16   	       6	  18439103 ns/op	116463.56 MB/s	    144055 ns/kernel	   50176 B/op	     896 allocs/op
+BenchmarkCUDAStreamBatch/N=1048576/Batch=128/Async-16   	       6	  18069437 ns/op	118846.18 MB/s	    141167 ns/kernel	   50176 B/op	     896 allocs/op
 PASS
-ok  	go-toolkit/compute/backend/cuda	6.161s
+ok  	go-toolkit/compute/backend/cuda	5.724s
+
+goos: linux
+goarch: amd64
+pkg: go-toolkit/compute/backend/cuda
+cpu: AMD Ryzen 7 8700F 8-Core Processor
+BenchmarkCUDAGraph/N=1024/Batch=32/Async-16         	    1377	     77778 ns/op	      2431 ns/kernel	   12548 B/op	     224 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Async-16         	    1569	     75820 ns/op	      2369 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Async-16         	    1586	     73658 ns/op	      2302 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Prepared-16      	    1872	     58095 ns/op	      1815 ns/kernel	    3840 B/op	     128 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Prepared-16      	    2065	     57255 ns/op	      1789 ns/kernel	    3840 B/op	     128 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Prepared-16      	    2020	     56402 ns/op	      1763 ns/kernel	    3840 B/op	     128 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Graph-16         	    3564	     34617 ns/op	      1082 ns/kernel	      64 B/op	       2 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Graph-16         	    3493	     34755 ns/op	      1086 ns/kernel	      64 B/op	       2 allocs/op
+BenchmarkCUDAGraph/N=1024/Batch=32/Graph-16         	    3120	     35814 ns/op	      1119 ns/kernel	      64 B/op	       2 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Async-16      	      26	   4537869 ns/op	    141808 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Async-16      	      22	   4893824 ns/op	    152932 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Async-16      	      26	   4877522 ns/op	    152423 ns/kernel	   12544 B/op	     224 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Prepared-16   	      22	   5110869 ns/op	    159715 ns/kernel	    3840 B/op	     128 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Prepared-16   	      21	   5001252 ns/op	    156289 ns/kernel	    3840 B/op	     128 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Prepared-16   	      24	   4985672 ns/op	    155802 ns/kernel	    3840 B/op	     128 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Graph-16      	      22	   5036074 ns/op	    157377 ns/kernel	      64 B/op	       2 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Graph-16      	      24	   5093594 ns/op	    159175 ns/kernel	      64 B/op	       2 allocs/op
+BenchmarkCUDAGraph/N=1048576/Batch=32/Graph-16      	      22	   4987064 ns/op	    155846 ns/kernel	      64 B/op	       2 allocs/op
+PASS
+ok  	go-toolkit/compute/backend/cuda	2.671s

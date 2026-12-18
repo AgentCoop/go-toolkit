@@ -18,11 +18,10 @@ type streamEvent struct {
 }
 
 func (e *streamEvent) Ready() (bool, error) {
-	r := e.device.runtime
-	if err := r.begin(context.Background()); err != nil {
+	if err := e.device.begin(context.Background()); err != nil {
 		return false, err
 	}
-	defer r.active.Done()
+	defer e.device.end()
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if e.closed {
@@ -32,11 +31,10 @@ func (e *streamEvent) Ready() (bool, error) {
 }
 
 func (e *streamEvent) Wait(ctx context.Context) error {
-	r := e.device.runtime
-	if err := r.begin(ctx); err != nil {
+	if err := e.device.begin(ctx); err != nil {
 		return err
 	}
-	defer r.active.Done()
+	defer e.device.end()
 	e.mu.RLock()
 	if e.closed {
 		e.mu.RUnlock()

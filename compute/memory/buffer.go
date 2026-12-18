@@ -39,3 +39,16 @@ func CheckRange(size, offset, length int) error {
 	}
 	return nil
 }
+
+// Stats reports managed public-buffer and pinned staging bytes. Backend
+// private workspaces and driver allocations are excluded.
+type Stats struct {
+	DeviceInUse, DeviceCached int64
+	PinnedInUse, PinnedCached int64
+}
+
+// Manager is an optional cache inspection and trimming capability.
+type Manager interface {
+	MemoryStats() Stats
+	TrimMemory() error
+}

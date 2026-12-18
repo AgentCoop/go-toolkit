@@ -21,14 +21,15 @@ import (
 // uploads and result download on every iteration; Resident excludes them.
 // MB/s counts logical kernel bytes, not measured PCIe or DRAM traffic.
 func BenchmarkVectorBackends(b *testing.B) {
+	portable, _ := benchmarkExecution(b, cpu.New(), cpu.PortableKernelsWithWorkers(1), false)
 	serial, _ := benchmarkExecution(b, cpu.New(), cpu.KernelsWithWorkers(1), false)
 	parallel, _ := benchmarkExecution(b, cpu.New(), cpu.Kernels(), false)
 	gpu, reason := benchmarkExecution(b, New(), Kernels(), true)
 	if gpu == nil && os.Getenv("CUDA_REQUIRE_GPU") == "1" {
 		b.Fatalf("CUDA required: %s", reason)
 	}
-	benchmarkPrecision(b, "FP32", vector.Float32(), serial, parallel, gpu, reason)
-	benchmarkPrecision(b, "FP64", vector.Float64(), serial, parallel, gpu, reason)
+	benchmarkPrecision(b, "FP32", vector.Float32(), portable, serial, parallel, gpu, reason)
+	benchmarkPrecision(b, "FP64", vector.Float64(), portable, serial, parallel, gpu, reason)
 }
 
 func benchmarkExecution(b *testing.B, p backend.Provider, k backend.KernelProvider, cuda bool) (*compute.Execution, string) {
@@ -59,7 +60,7 @@ func benchmarkExecution(b *testing.B, p backend.Provider, k backend.KernelProvid
 	return nil, ""
 }
 
-func benchmarkPrecision[T realNumber](b *testing.B, precision string, ops vector.Operations[T], serial, parallel, gpu *compute.Execution, reason string) {
+func benchmarkPrecision[T realNumber](b *testing.B, precision string, ops vector.Operations[T], portable, serial, parallel, gpu *compute.Execution, reason string) {
 	for _, op := range []string{"AXPY", "Scale", "Copy"} {
 		for _, n := range []int{16, 1024, 65536, 1 << 20, 1 << 23} {
 			for _, mode := range []struct {
@@ -67,6 +68,7 @@ func benchmarkPrecision[T realNumber](b *testing.B, precision string, ops vector
 				exec              *compute.Execution
 				device, transfers bool
 			}{
+				{"CPUPortable1", portable, false, false},
 				{"CPU1", serial, false, false},
 				{"CPUAuto", parallel, false, false},
 				{"CUDAResident", gpu, true, false},

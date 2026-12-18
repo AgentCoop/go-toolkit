@@ -27,6 +27,11 @@ type (
 	NormKernel[T Number]          func(context.Context, compute.KernelContext, view.Vector[T]) (float64, error)
 	DotIntoKernel[T Number]       func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], view.Vector[T]) error
 	NormIntoKernel[T Number]      func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[float64]) error
+	AXPBYKernel[T Number]         func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], T, T) error
+	BinaryKernel[T Number]        func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
+	AXPYByScalarKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], view.Vector[T]) error
+	SumKernel[T Number]           func(context.Context, compute.KernelContext, view.Vector[T]) (T, error)
+	SumIntoKernel[T Number]       func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
 	ScaleByScalarKernel[T Number] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
 )
 
@@ -34,27 +39,52 @@ type (
 // preserve token identity. Kernel providers obtain tokens from Float32,
 // Float64, Complex64 or Complex128 rather than defining them again.
 type Operations[T Number] struct {
-	AXPYOp               dispatch.Operation[AXPYKernel[T]]
-	AXPYAsyncOp          dispatch.Operation[AXPYKernel[T]]
-	ScaleOp              dispatch.Operation[ScaleKernel[T]]
-	ScaleAsyncOp         dispatch.Operation[ScaleKernel[T]]
-	CopyOp               dispatch.Operation[CopyKernel[T]]
-	CopyAsyncOp          dispatch.Operation[CopyKernel[T]]
-	DotOp                dispatch.Operation[DotKernel[T]]
-	DotConjOp            dispatch.Operation[DotKernel[T]]
-	Norm1Op              dispatch.Operation[NormKernel[T]]
-	Norm2Op              dispatch.Operation[NormKernel[T]]
-	NormInfOp            dispatch.Operation[NormKernel[T]]
-	DotAsyncOp           dispatch.Operation[DotIntoKernel[T]]
-	DotConjAsyncOp       dispatch.Operation[DotIntoKernel[T]]
-	Norm1AsyncOp         dispatch.Operation[NormIntoKernel[T]]
-	Norm2AsyncOp         dispatch.Operation[NormIntoKernel[T]]
-	NormInfAsyncOp       dispatch.Operation[NormIntoKernel[T]]
-	ScaleByScalarAsyncOp dispatch.Operation[ScaleByScalarKernel[T]]
+	MinOp, MaxOp                                                                                    dispatch.Operation[ExtremaKernel[T]]
+	FillOp, FillAsyncOp                                                                             dispatch.Operation[ScaleKernel[T]]
+	AXPBYOp, AXPBYAsyncOp                                                                           dispatch.Operation[AXPBYKernel[T]]
+	AddOp, AddAsyncOp, SubOp, SubAsyncOp, MulOp, MulAsyncOp, DivOp, DivAsyncOp, SwapOp, SwapAsyncOp dispatch.Operation[BinaryKernel[T]]
+	AXPYByScalarAsyncOp                                                                             dispatch.Operation[AXPYByScalarKernel[T]]
+	SumOp                                                                                           dispatch.Operation[SumKernel[T]]
+	SumAsyncOp                                                                                      dispatch.Operation[SumIntoKernel[T]]
+	AXPYOp                                                                                          dispatch.Operation[AXPYKernel[T]]
+	AXPYAsyncOp                                                                                     dispatch.Operation[AXPYKernel[T]]
+	ScaleOp                                                                                         dispatch.Operation[ScaleKernel[T]]
+	ScaleAsyncOp                                                                                    dispatch.Operation[ScaleKernel[T]]
+	CopyOp                                                                                          dispatch.Operation[CopyKernel[T]]
+	CopyAsyncOp                                                                                     dispatch.Operation[CopyKernel[T]]
+	DotOp                                                                                           dispatch.Operation[DotKernel[T]]
+	DotConjOp                                                                                       dispatch.Operation[DotKernel[T]]
+	Norm1Op                                                                                         dispatch.Operation[NormKernel[T]]
+	Norm2Op                                                                                         dispatch.Operation[NormKernel[T]]
+	NormInfOp                                                                                       dispatch.Operation[NormKernel[T]]
+	DotAsyncOp                                                                                      dispatch.Operation[DotIntoKernel[T]]
+	DotConjAsyncOp                                                                                  dispatch.Operation[DotIntoKernel[T]]
+	Norm1AsyncOp                                                                                    dispatch.Operation[NormIntoKernel[T]]
+	Norm2AsyncOp                                                                                    dispatch.Operation[NormIntoKernel[T]]
+	NormInfAsyncOp                                                                                  dispatch.Operation[NormIntoKernel[T]]
+	ScaleByScalarAsyncOp                                                                            dispatch.Operation[ScaleByScalarKernel[T]]
 }
 
 func newOperations[T Number](suffix string) Operations[T] {
 	return Operations[T]{
+		MinOp: dispatch.Define[ExtremaKernel[T]]("vector.min." + suffix), MaxOp: dispatch.Define[ExtremaKernel[T]]("vector.max." + suffix),
+		FillOp:               dispatch.Define[ScaleKernel[T]]("vector.fill." + suffix),
+		FillAsyncOp:          dispatch.Define[ScaleKernel[T]]("vector.fill.async." + suffix),
+		AXPBYOp:              dispatch.Define[AXPBYKernel[T]]("vector.axpby." + suffix),
+		AXPBYAsyncOp:         dispatch.Define[AXPBYKernel[T]]("vector.axpby.async." + suffix),
+		AddOp:                dispatch.Define[BinaryKernel[T]]("vector.add." + suffix),
+		AddAsyncOp:           dispatch.Define[BinaryKernel[T]]("vector.add.async." + suffix),
+		SubOp:                dispatch.Define[BinaryKernel[T]]("vector.sub." + suffix),
+		SubAsyncOp:           dispatch.Define[BinaryKernel[T]]("vector.sub.async." + suffix),
+		MulOp:                dispatch.Define[BinaryKernel[T]]("vector.mul." + suffix),
+		MulAsyncOp:           dispatch.Define[BinaryKernel[T]]("vector.mul.async." + suffix),
+		DivOp:                dispatch.Define[BinaryKernel[T]]("vector.div." + suffix),
+		DivAsyncOp:           dispatch.Define[BinaryKernel[T]]("vector.div.async." + suffix),
+		SwapOp:               dispatch.Define[BinaryKernel[T]]("vector.swap." + suffix),
+		SwapAsyncOp:          dispatch.Define[BinaryKernel[T]]("vector.swap.async." + suffix),
+		AXPYByScalarAsyncOp:  dispatch.Define[AXPYByScalarKernel[T]]("vector.axpy.scalar.async." + suffix),
+		SumOp:                dispatch.Define[SumKernel[T]]("vector.sum." + suffix),
+		SumAsyncOp:           dispatch.Define[SumIntoKernel[T]]("vector.sum.async." + suffix),
 		AXPYOp:               dispatch.Define[AXPYKernel[T]]("vector.axpy." + suffix),
 		AXPYAsyncOp:          dispatch.Define[AXPYKernel[T]]("vector.axpy.async." + suffix),
 		ScaleOp:              dispatch.Define[ScaleKernel[T]]("vector.scale." + suffix),

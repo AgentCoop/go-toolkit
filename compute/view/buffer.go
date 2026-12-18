@@ -36,3 +36,16 @@ func NewBufferVector[T Scalar](b *compute.Buffer, length int) (Vector[T], error)
 	}
 	return v.AsVector()
 }
+
+// NewBufferMatrix creates a contiguous row-major matrix over a device buffer.
+func NewBufferMatrix[T Scalar](b *compute.Buffer, rows, cols int) (Matrix[T], error) {
+	d, err := descriptor.NewContiguous(DTypeOf[T](), descriptor.Shape{rows, cols})
+	if err != nil {
+		return Matrix[T]{}, err
+	}
+	v, err := FromBuffer[T](b, 0, d)
+	if err != nil {
+		return Matrix[T]{}, err
+	}
+	return v.AsMatrix()
+}

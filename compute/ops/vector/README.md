@@ -61,16 +61,17 @@ actually disjoint. Read-only reductions accept shared and broadcast inputs.
 
 Portable kernels iterate in logical index order and exploit contiguous
 slices where appropriate; the same kernel supports arbitrary signed strides.
-No SIMD, multithreaded kernel or native BLAS integration is implied. Dot uses
-sequential accumulation in the input scalar type; it is not compensated and
+Eligible contiguous real AXPY/Scale kernels select AVX2 or AVX-512F;
+other kernels use portable Go. Large reductions use parallel partials. Dot uses
+accumulation in the input scalar type; it is not compensated and
 can overflow or lose precision when terms cancel. Norm2 uses a scaled
 sum-of-squares accumulator, with separate real/imaginary components for
 complex values, to avoid premature overflow/underflow from squaring. Norm1
-uses sequential float64 accumulation; NormInf uses magnitudes. All norms
+uses float64 accumulation; NormInf uses magnitudes. All norms
 propagate NaN even if an infinity is present; otherwise infinity produces
 positive infinity. AXPY/Scale use ordinary Go floating-point arithmetic,
-including zero coefficients (no zero-times-Inf shortcut). Fixed logical
-evaluation order is deterministic for the portable implementation, not a
+including zero coefficients (no zero-times-Inf shortcut). Fixed partition and merge
+order is deterministic for a fixed worker policy, not a
 promise of bitwise identity across hardware or compilers.
 
 The CPU implementation polls context cancellation between chunks of up to
@@ -83,12 +84,10 @@ caller's responsibility.
 ## Extension
 
 cpu.Kernels() is a separate backend.KernelProvider registered explicitly
-alongside cpu.New(). It registers eight operations for each of four scalar
-types, all with Driver "go", Strided layout, priority zero and deterministic
-eligibility. A provider may add compatible higher-priority implementations
-with shape, stride, dtype, device and capability predicates. Actual native
-kernels, integer operations, owned accelerator buffers, asynchronous execution
-and a user-facing deterministic execution policy are future work.
+alongside cpu.New(). It registers typed portable operations for four scalar types and eligible
+higher-priority SIMD candidates for real AXPY and Scale. A provider may add compatible higher-priority implementations
+with shape, stride, dtype, device and capability predicates. Deterministic execution can be requested through ExecutionOptions.
+Integer arithmetic is not registered by the built-in sets.
 
 ## CUDA
 
@@ -98,8 +97,8 @@ device vector views, signed element strides and waits for GPU completion.
 Dot/DotConj use the same real reduction kernel; norms return float64, including
 FP32 inputs. Norm2 uses a scaled two-pass reduction to avoid intermediate
 overflow/underflow. GPU reductions use a fixed tree, so rounding may differ
-from the serial CPU loop. Complex CUDA operations report ErrUnsupportedKernel;
-the CPU implementation continues to provide all 32 kernels.
+from the CPU reduction order. Complex CUDA operations report ErrUnsupportedKernel;
+the CPU implementation supports real and complex kernels.
 See ../../backend/cuda/README.md.
 
 
@@ -111,3 +110,13 @@ ScaleByScalarAsync. The reduction output is a one-element view resident on
 the selected device; norm outputs are float64 even for FP32 inputs. Dedicated
 async tokens must be registered by stream-aware kernel providers. See
 [stream contracts](../../stream/README.md) for ordering and lifecycle.
+
+## Extended operations
+
+Fill, AXPBY, Add, Sub, Mul, Div, Swap, Sum and AXPYByScalarAsync
+are also registered. Add/Sub/Mul/Div update the destination in place
+(`y = y op x`). AXPBY computes `y = alpha*x + beta*y`. Min, Max,
+ArgMin and ArgMax are real-only synchronous reductions; NaN takes
+precedence and ties choose the earliest logical index. PrepareAXPY and
+PrepareScale bind live views and selected kernels for reuse; coefficients
+remain per-call arguments.

@@ -23,8 +23,9 @@ func (v ptxVariant) compatible(g gpuInfo) bool {
 }
 
 type loadedPTX struct {
-	handle uintptr
-	id     string
+	handle    uintptr
+	id        string
+	functions map[string]uintptr
 }
 
 // loadModuleLocked JIT loads the first eligible variant, in preference order,
@@ -71,4 +72,42 @@ func isPTXCompatibilityError(err error) bool {
 	default:
 		return false
 	}
+}
+
+func (d *Device) functionLocked(api functionDriver, module *loadedPTX, name string) (uintptr, error) {
+	if fn := module.functions[name]; fn != 0 {
+		return fn, nil
+	}
+	fn, err := api.function(d.handle, module.handle, name)
+	if err != nil {
+		return 0, err
+	}
+	if fn == 0 {
+		return 0, fmt.Errorf("CUDA returned a null function for %s", name)
+	}
+	if module.functions == nil {
+		module.functions = make(map[string]uintptr)
+	}
+	module.functions[name] = fn
+	return fn, nil
+}
+func (d *Device) launchLocked(module *loadedPTX, name string, args launchArgs) error {
+	if api, ok := d.api.(functionDriver); ok {
+		fn, err := d.functionLocked(api, module, name)
+		if err != nil {
+			return err
+		}
+		return api.launchFunction(d.handle, fn, name, args)
+	}
+	return d.api.launch(d.handle, module.handle, name, args)
+}
+func (d *Device) reduceKernelLocked(module *loadedPTX, name string, args reductionArgs) error {
+	if api, ok := d.api.(functionDriver); ok {
+		fn, err := d.functionLocked(api, module, name)
+		if err != nil {
+			return err
+		}
+		return api.reduceFunction(d.handle, fn, name, args)
+	}
+	return d.api.reduce(d.handle, module.handle, name, args)
 }

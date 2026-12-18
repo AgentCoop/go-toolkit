@@ -4,12 +4,15 @@
 
 .visible .entry axpy_f32(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f32 alpha
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f32 %a, %b, %c;
+    .reg .f32 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -46,12 +49,15 @@ done:
 
 .visible .entry scale_f32(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f32 alpha
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f32 %a, %b, %c;
+    .reg .f32 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -83,12 +89,15 @@ done:
 
 .visible .entry copy_f32(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f32 alpha
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f32 %a, %b, %c;
+    .reg .f32 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -122,12 +131,15 @@ done:
 
 .visible .entry scale_scalar_f32(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f32 alpha
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f32 %a, %b, %c;
+    .reg .f32 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -158,14 +170,370 @@ done:
     ret;
 }
 
-.visible .entry axpy_f64(
+.visible .entry fill_f32(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f64 alpha
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f64 %a, %b, %c;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mov.f32 %b, %a;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry axpby_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.param.f32 %d, [beta];
+    ld.global.f32 %c, [%rd8];
+    mul.rn.f32 %b, %b, %a;
+    mul.rn.f32 %c, %c, %d;
+    add.rn.f32 %b, %b, %c;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry add_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.global.f32 %c, [%rd8];
+    add.rn.f32 %b, %c, %b;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry sub_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.global.f32 %c, [%rd8];
+    sub.rn.f32 %b, %c, %b;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry mul_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.global.f32 %c, [%rd8];
+    mul.rn.f32 %b, %c, %b;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry div_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.global.f32 %c, [%rd8];
+    div.rn.f32 %b, %c, %b;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry swap_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.global.f32 %c, [%rd8];
+    st.global.f32 [%rd10], %c;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry axpy_scalar_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 4;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f32 %b, [%rd10];
+    ld.param.u64 %rd11, [aux];
+    ld.global.f32 %a, [%rd11];
+    ld.global.f32 %c, [%rd8];
+    mul.rn.f32 %b, %b, %a;
+    add.rn.f32 %b, %c, %b;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry axpy_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -202,12 +570,15 @@ done:
 
 .visible .entry scale_f64(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f64 alpha
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f64 %a, %b, %c;
+    .reg .f64 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -239,12 +610,15 @@ done:
 
 .visible .entry copy_f64(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f64 alpha
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f64 %a, %b, %c;
+    .reg .f64 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -278,12 +652,15 @@ done:
 
 .visible .entry scale_scalar_f64(
     .param .u64 n, .param .u64 y, .param .s64 ys,
-    .param .u64 x, .param .s64 xs, .param .f64 alpha
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
 ) {
     .reg .pred %p;
     .reg .b32 %r<5>;
     .reg .b64 %rd<12>;
-    .reg .f64 %a, %b, %c;
+    .reg .f64 %a, %b, %c, %d;
     ld.param.u64 %rd0, [n];
     ld.param.u64 %rd1, [y];
     ld.param.s64 %rd2, [ys];
@@ -310,6 +687,1411 @@ loop:
     st.global.f64 [%rd8], %b;
     add.u64 %rd5, %rd5, %rd6;
     bra loop;
+done:
+    ret;
+}
+
+.visible .entry fill_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mov.f64 %b, %a;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry axpby_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.param.f64 %d, [beta];
+    ld.global.f64 %c, [%rd8];
+    mul.rn.f64 %b, %b, %a;
+    mul.rn.f64 %c, %c, %d;
+    add.rn.f64 %b, %b, %c;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry add_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.global.f64 %c, [%rd8];
+    add.rn.f64 %b, %c, %b;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry sub_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.global.f64 %c, [%rd8];
+    sub.rn.f64 %b, %c, %b;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry mul_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.global.f64 %c, [%rd8];
+    mul.rn.f64 %b, %c, %b;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry div_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.global.f64 %c, [%rd8];
+    div.rn.f64 %b, %c, %b;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry swap_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.global.f64 %c, [%rd8];
+    st.global.f64 [%rd10], %c;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry axpy_scalar_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c, %d;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    mul.lo.s64 %rd9, %rd5, %rd4;
+    mul.lo.s64 %rd9, %rd9, 8;
+    add.u64 %rd10, %rd3, %rd9;
+    ld.global.f64 %b, [%rd10];
+    ld.param.u64 %rd11, [aux];
+    ld.global.f64 %a, [%rd11];
+    ld.global.f64 %c, [%rd8];
+    mul.rn.f64 %b, %b, %a;
+    add.rn.f64 %b, %c, %b;
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry gemv_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f32 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[inner];
+    ld.param.s64 %rd10,[br];
+    ld.param.s64 %rd11,[bc];
+    ld.param.f32 %a,[alpha];
+    ld.param.f32 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    mul.lo.s64 %rd14,%rd12,%rd2;
+    mul.lo.s64 %rd14,%rd14,4;
+    add.u64 %rd15,%rd1,%rd14;
+    mul.lo.s64 %rd16,%rd12,%rd7;
+    mov.u64 %rd17,0;
+    mov.f32 %sum,0f00000000;
+    setp.eq.f32 %p,%a,0f00000000;
+    @%p bra finish;
+loop:
+    setp.ge.u64 %p,%rd17,%rd6;
+    @%p bra finish;
+    mul.lo.s64 %rd18,%rd17,%rd8;
+    add.s64 %rd18,%rd18,%rd16;
+    mul.lo.s64 %rd18,%rd18,4;
+    add.u64 %rd18,%rd18,%rd5;
+    mul.lo.s64 %rd19,%rd17,%rd4;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd3;
+    ld.global.f32 %u,[%rd18];
+    ld.global.f32 %v,[%rd19];
+    mul.rn.f32 %u,%u,%v;
+    add.rn.f32 %sum,%sum,%u;
+    add.u64 %rd17,%rd17,1;
+    bra loop;
+finish:
+    mul.rn.f32 %sum,%sum,%a;
+    setp.eq.f32 %p,%b,0f00000000;
+    @%p bra store;
+    ld.global.f32 %u,[%rd15];
+    mul.rn.f32 %u,%u,%b;
+    add.rn.f32 %sum,%sum,%u;
+store:
+    st.global.f32 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry gemm_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f32 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[inner];
+    ld.param.s64 %rd10,[br];
+    ld.param.s64 %rd11,[bc];
+    ld.param.f32 %a,[alpha];
+    ld.param.f32 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    div.u64 %rd14,%rd12,%rd6;
+    rem.u64 %rd16,%rd12,%rd6;
+    mul.lo.s64 %rd15,%rd14,%rd2;
+    mul.lo.s64 %rd18,%rd16,%rd8;
+    add.s64 %rd15,%rd15,%rd18;
+    mul.lo.s64 %rd15,%rd15,4;
+    add.u64 %rd15,%rd1,%rd15;
+    mov.u64 %rd17,0;
+    mov.f32 %sum,0f00000000;
+    setp.eq.f32 %p,%a,0f00000000;
+    @%p bra finish;
+loop:
+    setp.ge.u64 %p,%rd17,%rd9;
+    @%p bra finish;
+    mul.lo.s64 %rd18,%rd14,%rd4;
+    mul.lo.s64 %rd19,%rd17,%rd7;
+    add.s64 %rd18,%rd18,%rd19;
+    mul.lo.s64 %rd18,%rd18,4;
+    add.u64 %rd18,%rd18,%rd3;
+    mul.lo.s64 %rd19,%rd17,%rd10;
+    mul.lo.s64 %rd20,%rd16,%rd11;
+    add.s64 %rd19,%rd19,%rd20;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd5;
+    ld.global.f32 %u,[%rd18];
+    ld.global.f32 %v,[%rd19];
+    mul.rn.f32 %u,%u,%v;
+    add.rn.f32 %sum,%sum,%u;
+    add.u64 %rd17,%rd17,1;
+    bra loop;
+finish:
+    mul.rn.f32 %sum,%sum,%a;
+    setp.eq.f32 %p,%b,0f00000000;
+    @%p bra store;
+    ld.global.f32 %u,[%rd15];
+    mul.rn.f32 %u,%u,%b;
+    add.rn.f32 %sum,%sum,%u;
+store:
+    st.global.f32 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry ger_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f32 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[inner];
+    ld.param.s64 %rd10,[br];
+    ld.param.s64 %rd11,[bc];
+    ld.param.f32 %a,[alpha];
+    ld.param.f32 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    div.u64 %rd14,%rd12,%rd6;
+    rem.u64 %rd16,%rd12,%rd6;
+    mul.lo.s64 %rd15,%rd14,%rd2;
+    mul.lo.s64 %rd18,%rd16,%rd8;
+    add.s64 %rd15,%rd15,%rd18;
+    mul.lo.s64 %rd15,%rd15,4;
+    add.u64 %rd15,%rd1,%rd15;
+    mul.lo.s64 %rd18,%rd14,%rd4;
+    mul.lo.s64 %rd18,%rd18,4;
+    add.u64 %rd18,%rd18,%rd3;
+    mul.lo.s64 %rd19,%rd16,%rd7;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd5;
+    ld.global.f32 %u,[%rd18];
+    ld.global.f32 %v,[%rd19];
+    mul.rn.f32 %sum,%u,%v;
+    mul.rn.f32 %sum,%sum,%a;
+    ld.global.f32 %u,[%rd15];
+    add.rn.f32 %sum,%sum,%u;
+    bra store;
+store:
+    st.global.f32 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry gemv_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f64 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[inner];
+    ld.param.s64 %rd10,[br];
+    ld.param.s64 %rd11,[bc];
+    ld.param.f64 %a,[alpha];
+    ld.param.f64 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    mul.lo.s64 %rd14,%rd12,%rd2;
+    mul.lo.s64 %rd14,%rd14,8;
+    add.u64 %rd15,%rd1,%rd14;
+    mul.lo.s64 %rd16,%rd12,%rd7;
+    mov.u64 %rd17,0;
+    mov.f64 %sum,0d0000000000000000;
+    setp.eq.f64 %p,%a,0d0000000000000000;
+    @%p bra finish;
+loop:
+    setp.ge.u64 %p,%rd17,%rd6;
+    @%p bra finish;
+    mul.lo.s64 %rd18,%rd17,%rd8;
+    add.s64 %rd18,%rd18,%rd16;
+    mul.lo.s64 %rd18,%rd18,8;
+    add.u64 %rd18,%rd18,%rd5;
+    mul.lo.s64 %rd19,%rd17,%rd4;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd3;
+    ld.global.f64 %u,[%rd18];
+    ld.global.f64 %v,[%rd19];
+    mul.rn.f64 %u,%u,%v;
+    add.rn.f64 %sum,%sum,%u;
+    add.u64 %rd17,%rd17,1;
+    bra loop;
+finish:
+    mul.rn.f64 %sum,%sum,%a;
+    setp.eq.f64 %p,%b,0d0000000000000000;
+    @%p bra store;
+    ld.global.f64 %u,[%rd15];
+    mul.rn.f64 %u,%u,%b;
+    add.rn.f64 %sum,%sum,%u;
+store:
+    st.global.f64 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry gemm_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f64 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[inner];
+    ld.param.s64 %rd10,[br];
+    ld.param.s64 %rd11,[bc];
+    ld.param.f64 %a,[alpha];
+    ld.param.f64 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    div.u64 %rd14,%rd12,%rd6;
+    rem.u64 %rd16,%rd12,%rd6;
+    mul.lo.s64 %rd15,%rd14,%rd2;
+    mul.lo.s64 %rd18,%rd16,%rd8;
+    add.s64 %rd15,%rd15,%rd18;
+    mul.lo.s64 %rd15,%rd15,8;
+    add.u64 %rd15,%rd1,%rd15;
+    mov.u64 %rd17,0;
+    mov.f64 %sum,0d0000000000000000;
+    setp.eq.f64 %p,%a,0d0000000000000000;
+    @%p bra finish;
+loop:
+    setp.ge.u64 %p,%rd17,%rd9;
+    @%p bra finish;
+    mul.lo.s64 %rd18,%rd14,%rd4;
+    mul.lo.s64 %rd19,%rd17,%rd7;
+    add.s64 %rd18,%rd18,%rd19;
+    mul.lo.s64 %rd18,%rd18,8;
+    add.u64 %rd18,%rd18,%rd3;
+    mul.lo.s64 %rd19,%rd17,%rd10;
+    mul.lo.s64 %rd20,%rd16,%rd11;
+    add.s64 %rd19,%rd19,%rd20;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd5;
+    ld.global.f64 %u,[%rd18];
+    ld.global.f64 %v,[%rd19];
+    mul.rn.f64 %u,%u,%v;
+    add.rn.f64 %sum,%sum,%u;
+    add.u64 %rd17,%rd17,1;
+    bra loop;
+finish:
+    mul.rn.f64 %sum,%sum,%a;
+    setp.eq.f64 %p,%b,0d0000000000000000;
+    @%p bra store;
+    ld.global.f64 %u,[%rd15];
+    mul.rn.f64 %u,%u,%b;
+    add.rn.f64 %sum,%sum,%u;
+store:
+    st.global.f64 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry ger_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f64 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[inner];
+    ld.param.s64 %rd10,[br];
+    ld.param.s64 %rd11,[bc];
+    ld.param.f64 %a,[alpha];
+    ld.param.f64 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    div.u64 %rd14,%rd12,%rd6;
+    rem.u64 %rd16,%rd12,%rd6;
+    mul.lo.s64 %rd15,%rd14,%rd2;
+    mul.lo.s64 %rd18,%rd16,%rd8;
+    add.s64 %rd15,%rd15,%rd18;
+    mul.lo.s64 %rd15,%rd15,8;
+    add.u64 %rd15,%rd1,%rd15;
+    mul.lo.s64 %rd18,%rd14,%rd4;
+    mul.lo.s64 %rd18,%rd18,8;
+    add.u64 %rd18,%rd18,%rd3;
+    mul.lo.s64 %rd19,%rd16,%rd7;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd5;
+    ld.global.f64 %u,[%rd18];
+    ld.global.f64 %v,[%rd19];
+    mul.rn.f64 %sum,%u,%v;
+    mul.rn.f64 %sum,%sum,%a;
+    ld.global.f64 %u,[%rd15];
+    add.rn.f64 %sum,%sum,%u;
+    bra store;
+store:
+    st.global.f64 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry spmv_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<8>;
+    .reg .b64 %rd<32>;
+    .reg .f32 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[offsets];
+    ld.param.u64 %rd10,[indices];
+    ld.param.f32 %a,[alpha];
+    ld.param.f32 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    mov.u64 %rd14,%rd12;
+    mov.u64 %rd16,0;
+    mul.lo.s64 %rd15,%rd12,%rd2;
+    mul.lo.s64 %rd15,%rd15,4;
+    add.u64 %rd15,%rd1,%rd15;
+    mov.f32 %sum,0f00000000;
+    setp.eq.f32 %p,%a,0f00000000;
+    @%p bra finish;
+    mul.lo.u64 %rd17,%rd14,4;
+    add.u64 %rd17,%rd17,%rd9;
+    ld.global.u32 %r5,[%rd17];
+    ld.global.u32 %r6,[%rd17+4];
+loop:
+    setp.ge.u32 %p,%r5,%r6;
+    @%p bra finish;
+    cvt.u64.u32 %rd18,%r5;
+    mul.lo.u64 %rd19,%rd18,4;
+    add.u64 %rd19,%rd19,%rd10;
+    ld.global.u32 %r7,[%rd19];
+    cvt.u64.u32 %rd19,%r7;
+    mul.lo.s64 %rd19,%rd19,%rd4;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd3;
+    mul.lo.u64 %rd18,%rd18,4;
+    add.u64 %rd18,%rd18,%rd5;
+    ld.global.f32 %u,[%rd18];
+    ld.global.f32 %v,[%rd19];
+    mul.rn.f32 %u,%u,%v;
+    add.rn.f32 %sum,%sum,%u;
+    add.u32 %r5,%r5,1;
+    bra loop;
+finish:
+    mul.rn.f32 %sum,%sum,%a;
+    setp.eq.f32 %p,%b,0f00000000;
+    @%p bra store;
+    ld.global.f32 %u,[%rd15];
+    mul.rn.f32 %u,%u,%b;
+    add.rn.f32 %sum,%sum,%u;
+store:
+    st.global.f32 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry spmm_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<8>;
+    .reg .b64 %rd<32>;
+    .reg .f32 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[offsets];
+    ld.param.u64 %rd10,[indices];
+    ld.param.f32 %a,[alpha];
+    ld.param.f32 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    div.u64 %rd14,%rd12,%rd6;
+    rem.u64 %rd16,%rd12,%rd6;
+    mul.lo.s64 %rd15,%rd14,%rd2;
+    mul.lo.s64 %rd18,%rd16,%rd8;
+    add.s64 %rd15,%rd15,%rd18;
+    mul.lo.s64 %rd15,%rd15,4;
+    add.u64 %rd15,%rd1,%rd15;
+    mov.f32 %sum,0f00000000;
+    setp.eq.f32 %p,%a,0f00000000;
+    @%p bra finish;
+    mul.lo.u64 %rd17,%rd14,4;
+    add.u64 %rd17,%rd17,%rd9;
+    ld.global.u32 %r5,[%rd17];
+    ld.global.u32 %r6,[%rd17+4];
+loop:
+    setp.ge.u32 %p,%r5,%r6;
+    @%p bra finish;
+    cvt.u64.u32 %rd18,%r5;
+    mul.lo.u64 %rd19,%rd18,4;
+    add.u64 %rd19,%rd19,%rd10;
+    ld.global.u32 %r7,[%rd19];
+    cvt.u64.u32 %rd19,%r7;
+    mul.lo.s64 %rd19,%rd19,%rd4;
+    mul.lo.s64 %rd20,%rd16,%rd7;
+    add.s64 %rd19,%rd19,%rd20;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd3;
+    mul.lo.u64 %rd18,%rd18,4;
+    add.u64 %rd18,%rd18,%rd5;
+    ld.global.f32 %u,[%rd18];
+    ld.global.f32 %v,[%rd19];
+    mul.rn.f32 %u,%u,%v;
+    add.rn.f32 %sum,%sum,%u;
+    add.u32 %r5,%r5,1;
+    bra loop;
+finish:
+    mul.rn.f32 %sum,%sum,%a;
+    setp.eq.f32 %p,%b,0f00000000;
+    @%p bra store;
+    ld.global.f32 %u,[%rd15];
+    mul.rn.f32 %u,%u,%b;
+    add.rn.f32 %sum,%sum,%u;
+store:
+    st.global.f32 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry spmv_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<8>;
+    .reg .b64 %rd<32>;
+    .reg .f64 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[offsets];
+    ld.param.u64 %rd10,[indices];
+    ld.param.f64 %a,[alpha];
+    ld.param.f64 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    mov.u64 %rd14,%rd12;
+    mov.u64 %rd16,0;
+    mul.lo.s64 %rd15,%rd12,%rd2;
+    mul.lo.s64 %rd15,%rd15,8;
+    add.u64 %rd15,%rd1,%rd15;
+    mov.f64 %sum,0d0000000000000000;
+    setp.eq.f64 %p,%a,0d0000000000000000;
+    @%p bra finish;
+    mul.lo.u64 %rd17,%rd14,4;
+    add.u64 %rd17,%rd17,%rd9;
+    ld.global.u32 %r5,[%rd17];
+    ld.global.u32 %r6,[%rd17+4];
+loop:
+    setp.ge.u32 %p,%r5,%r6;
+    @%p bra finish;
+    cvt.u64.u32 %rd18,%r5;
+    mul.lo.u64 %rd19,%rd18,4;
+    add.u64 %rd19,%rd19,%rd10;
+    ld.global.u32 %r7,[%rd19];
+    cvt.u64.u32 %rd19,%r7;
+    mul.lo.s64 %rd19,%rd19,%rd4;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd3;
+    mul.lo.u64 %rd18,%rd18,8;
+    add.u64 %rd18,%rd18,%rd5;
+    ld.global.f64 %u,[%rd18];
+    ld.global.f64 %v,[%rd19];
+    mul.rn.f64 %u,%u,%v;
+    add.rn.f64 %sum,%sum,%u;
+    add.u32 %r5,%r5,1;
+    bra loop;
+finish:
+    mul.rn.f64 %sum,%sum,%a;
+    setp.eq.f64 %p,%b,0d0000000000000000;
+    @%p bra store;
+    ld.global.f64 %u,[%rd15];
+    mul.rn.f64 %u,%u,%b;
+    add.rn.f64 %sum,%sum,%u;
+store:
+    st.global.f64 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry spmm_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<8>;
+    .reg .b64 %rd<32>;
+    .reg .f64 %a,%b,%sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[aux];
+    ld.param.u64 %rd6,[cols];
+    ld.param.s64 %rd7,[rs];
+    ld.param.s64 %rd8,[cs];
+    ld.param.u64 %rd9,[offsets];
+    ld.param.u64 %rd10,[indices];
+    ld.param.f64 %a,[alpha];
+    ld.param.f64 %b,[beta];
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd12,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd13,%r4;
+outer:
+    setp.ge.u64 %p,%rd12,%rd0;
+    @%p bra done;
+    div.u64 %rd14,%rd12,%rd6;
+    rem.u64 %rd16,%rd12,%rd6;
+    mul.lo.s64 %rd15,%rd14,%rd2;
+    mul.lo.s64 %rd18,%rd16,%rd8;
+    add.s64 %rd15,%rd15,%rd18;
+    mul.lo.s64 %rd15,%rd15,8;
+    add.u64 %rd15,%rd1,%rd15;
+    mov.f64 %sum,0d0000000000000000;
+    setp.eq.f64 %p,%a,0d0000000000000000;
+    @%p bra finish;
+    mul.lo.u64 %rd17,%rd14,4;
+    add.u64 %rd17,%rd17,%rd9;
+    ld.global.u32 %r5,[%rd17];
+    ld.global.u32 %r6,[%rd17+4];
+loop:
+    setp.ge.u32 %p,%r5,%r6;
+    @%p bra finish;
+    cvt.u64.u32 %rd18,%r5;
+    mul.lo.u64 %rd19,%rd18,4;
+    add.u64 %rd19,%rd19,%rd10;
+    ld.global.u32 %r7,[%rd19];
+    cvt.u64.u32 %rd19,%r7;
+    mul.lo.s64 %rd19,%rd19,%rd4;
+    mul.lo.s64 %rd20,%rd16,%rd7;
+    add.s64 %rd19,%rd19,%rd20;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd3;
+    mul.lo.u64 %rd18,%rd18,8;
+    add.u64 %rd18,%rd18,%rd5;
+    ld.global.f64 %u,[%rd18];
+    ld.global.f64 %v,[%rd19];
+    mul.rn.f64 %u,%u,%v;
+    add.rn.f64 %sum,%sum,%u;
+    add.u32 %r5,%r5,1;
+    bra loop;
+finish:
+    mul.rn.f64 %sum,%sum,%a;
+    setp.eq.f64 %p,%b,0d0000000000000000;
+    @%p bra store;
+    ld.global.f64 %u,[%rd15];
+    mul.rn.f64 %u,%u,%b;
+    add.rn.f64 %sum,%sum,%u;
+store:
+    st.global.f64 [%rd15],%sum;
+    add.u64 %rd12,%rd12,%rd13;
+    bra outer;
+done:
+    ret;
+}
+
+.visible .entry tri_check_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r;
+    .reg .b64 %rd<10>;
+    .reg .f32 %v;
+    mov.u32 %r,%tid.x;
+    setp.ne.u32 %p,%r,0;
+    @%p bra done;
+    ld.param.u64 %rd0,[y];
+    ld.param.u64 %rd1,[x];
+    ld.param.s64 %rd2,[xs];
+    ld.param.s64 %rd3,[rs];
+    ld.param.u64 %rd4,[cols];
+    add.s64 %rd2,%rd2,%rd3;
+    mul.lo.s64 %rd2,%rd2,4;
+    mov.u64 %rd5,0;
+    mov.u32 %r,0;
+loop:
+    setp.ge.u64 %p,%rd5,%rd4;
+    @%p bra store;
+    mul.lo.s64 %rd6,%rd5,%rd2;
+    add.u64 %rd6,%rd6,%rd1;
+    ld.global.f32 %v,[%rd6];
+    setp.eq.f32 %p,%v,0f00000000;
+    @%p bra singular;
+    add.u64 %rd5,%rd5,1;
+    bra loop;
+singular:
+    mov.u32 %r,1;
+store:
+    st.global.u32 [%rd0],%r;
+done:
+    ret;
+}
+
+.visible .entry tri_solve_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha,
+    .param .f32 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f32 %sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[cols];
+    ld.param.s64 %rd6,[rs];
+    ld.param.s64 %rd7,[cs];
+    ld.param.u64 %rd8,[inner];
+    ld.param.s64 %rd9,[br];
+    ld.param.u64 %rd21,[aux];
+    setp.eq.u64 %p,%rd21,0;
+    @%p bra valid;
+    ld.global.u32 %r4,[%rd21];
+    setp.ne.u32 %p,%r4,0;
+    @%p bra done;
+valid:
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd10,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd11,%r4;
+rhs:
+    setp.ge.u64 %p,%rd10,%rd0;
+    @%p bra done;
+    mul.lo.s64 %rd12,%rd10,%rd7;
+    mov.u64 %rd13,0;
+row:
+    setp.ge.u64 %p,%rd13,%rd5;
+    @%p bra nextrhs;
+    setp.ne.u64 %p,%rd8,0;
+    @%p bra upper;
+    mov.u64 %rd14,%rd13;
+    mov.u64 %rd15,0;
+    mov.u64 %rd16,%rd14;
+    bra init;
+upper:
+    sub.u64 %rd14,%rd5,1;
+    sub.u64 %rd14,%rd14,%rd13;
+    add.u64 %rd15,%rd14,1;
+    mov.u64 %rd16,%rd5;
+init:
+    mul.lo.s64 %rd17,%rd14,%rd2;
+    add.s64 %rd17,%rd17,%rd12;
+    mul.lo.s64 %rd17,%rd17,4;
+    add.u64 %rd17,%rd17,%rd1;
+    ld.global.f32 %sum,[%rd17];
+    mul.lo.s64 %rd18,%rd14,%rd4;
+dot:
+    setp.ge.u64 %p,%rd15,%rd16;
+    @%p bra diagonal;
+    mul.lo.s64 %rd19,%rd15,%rd6;
+    add.s64 %rd19,%rd19,%rd18;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd3;
+    mul.lo.s64 %rd20,%rd15,%rd2;
+    add.s64 %rd20,%rd20,%rd12;
+    mul.lo.s64 %rd20,%rd20,4;
+    add.u64 %rd20,%rd20,%rd1;
+    ld.global.f32 %u,[%rd19];
+    ld.global.f32 %v,[%rd20];
+    mul.rn.f32 %u,%u,%v;
+    sub.rn.f32 %sum,%sum,%u;
+    add.u64 %rd15,%rd15,1;
+    bra dot;
+diagonal:
+    setp.ne.u64 %p,%rd9,0;
+    @%p bra store;
+    mul.lo.s64 %rd19,%rd14,%rd6;
+    add.s64 %rd19,%rd19,%rd18;
+    mul.lo.s64 %rd19,%rd19,4;
+    add.u64 %rd19,%rd19,%rd3;
+    ld.global.f32 %u,[%rd19];
+    div.rn.f32 %sum,%sum,%u;
+store:
+    st.global.f32 [%rd17],%sum;
+    add.u64 %rd13,%rd13,1;
+    bra row;
+nextrhs:
+    add.u64 %rd10,%rd10,%rd11;
+    bra rhs;
+done:
+    ret;
+}
+
+.visible .entry tri_check_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r;
+    .reg .b64 %rd<10>;
+    .reg .f64 %v;
+    mov.u32 %r,%tid.x;
+    setp.ne.u32 %p,%r,0;
+    @%p bra done;
+    ld.param.u64 %rd0,[y];
+    ld.param.u64 %rd1,[x];
+    ld.param.s64 %rd2,[xs];
+    ld.param.s64 %rd3,[rs];
+    ld.param.u64 %rd4,[cols];
+    add.s64 %rd2,%rd2,%rd3;
+    mul.lo.s64 %rd2,%rd2,8;
+    mov.u64 %rd5,0;
+    mov.u32 %r,0;
+loop:
+    setp.ge.u64 %p,%rd5,%rd4;
+    @%p bra store;
+    mul.lo.s64 %rd6,%rd5,%rd2;
+    add.u64 %rd6,%rd6,%rd1;
+    ld.global.f64 %v,[%rd6];
+    setp.eq.f64 %p,%v,0d0000000000000000;
+    @%p bra singular;
+    add.u64 %rd5,%rd5,1;
+    bra loop;
+singular:
+    mov.u32 %r,1;
+store:
+    st.global.u32 [%rd0],%r;
+done:
+    ret;
+}
+
+.visible .entry tri_solve_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha,
+    .param .f64 beta, .param .u64 aux, .param .u64 cols, .param .s64 rs, .param .s64 cs,
+    .param .u64 inner, .param .s64 br, .param .s64 bc,
+    .param .u64 offsets, .param .u64 indices
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<32>;
+    .reg .f64 %sum,%u,%v;
+    ld.param.u64 %rd0,[n];
+    ld.param.u64 %rd1,[y];
+    ld.param.s64 %rd2,[ys];
+    ld.param.u64 %rd3,[x];
+    ld.param.s64 %rd4,[xs];
+    ld.param.u64 %rd5,[cols];
+    ld.param.s64 %rd6,[rs];
+    ld.param.s64 %rd7,[cs];
+    ld.param.u64 %rd8,[inner];
+    ld.param.s64 %rd9,[br];
+    ld.param.u64 %rd21,[aux];
+    setp.eq.u64 %p,%rd21,0;
+    @%p bra valid;
+    ld.global.u32 %r4,[%rd21];
+    setp.ne.u32 %p,%r4,0;
+    @%p bra done;
+valid:
+    mov.u32 %r0,%ctaid.x;
+    mov.u32 %r1,%ntid.x;
+    mov.u32 %r2,%tid.x;
+    mov.u32 %r3,%nctaid.x;
+    mad.lo.u32 %r4,%r0,%r1,%r2;
+    cvt.u64.u32 %rd10,%r4;
+    mul.lo.u32 %r4,%r3,%r1;
+    cvt.u64.u32 %rd11,%r4;
+rhs:
+    setp.ge.u64 %p,%rd10,%rd0;
+    @%p bra done;
+    mul.lo.s64 %rd12,%rd10,%rd7;
+    mov.u64 %rd13,0;
+row:
+    setp.ge.u64 %p,%rd13,%rd5;
+    @%p bra nextrhs;
+    setp.ne.u64 %p,%rd8,0;
+    @%p bra upper;
+    mov.u64 %rd14,%rd13;
+    mov.u64 %rd15,0;
+    mov.u64 %rd16,%rd14;
+    bra init;
+upper:
+    sub.u64 %rd14,%rd5,1;
+    sub.u64 %rd14,%rd14,%rd13;
+    add.u64 %rd15,%rd14,1;
+    mov.u64 %rd16,%rd5;
+init:
+    mul.lo.s64 %rd17,%rd14,%rd2;
+    add.s64 %rd17,%rd17,%rd12;
+    mul.lo.s64 %rd17,%rd17,8;
+    add.u64 %rd17,%rd17,%rd1;
+    ld.global.f64 %sum,[%rd17];
+    mul.lo.s64 %rd18,%rd14,%rd4;
+dot:
+    setp.ge.u64 %p,%rd15,%rd16;
+    @%p bra diagonal;
+    mul.lo.s64 %rd19,%rd15,%rd6;
+    add.s64 %rd19,%rd19,%rd18;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd3;
+    mul.lo.s64 %rd20,%rd15,%rd2;
+    add.s64 %rd20,%rd20,%rd12;
+    mul.lo.s64 %rd20,%rd20,8;
+    add.u64 %rd20,%rd20,%rd1;
+    ld.global.f64 %u,[%rd19];
+    ld.global.f64 %v,[%rd20];
+    mul.rn.f64 %u,%u,%v;
+    sub.rn.f64 %sum,%sum,%u;
+    add.u64 %rd15,%rd15,1;
+    bra dot;
+diagonal:
+    setp.ne.u64 %p,%rd9,0;
+    @%p bra store;
+    mul.lo.s64 %rd19,%rd14,%rd6;
+    add.s64 %rd19,%rd19,%rd18;
+    mul.lo.s64 %rd19,%rd19,8;
+    add.u64 %rd19,%rd19,%rd3;
+    ld.global.f64 %u,[%rd19];
+    div.rn.f64 %sum,%sum,%u;
+store:
+    st.global.f64 [%rd17],%sum;
+    add.u64 %rd13,%rd13,1;
+    bra row;
+nextrhs:
+    add.u64 %rd10,%rd10,%rd11;
+    bra rhs;
 done:
     ret;
 }

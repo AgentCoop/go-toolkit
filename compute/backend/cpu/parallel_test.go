@@ -2,6 +2,7 @@ package cpu_test
 
 import (
 	"context"
+	"math"
 	"runtime"
 	"testing"
 
@@ -79,5 +80,73 @@ func TestInvalidWorkerLimit(t *testing.T) {
 	if err == nil {
 		rt.Close()
 		t.Fatal("expected invalid worker limit error")
+	}
+}
+
+func TestParallelReductions(t *testing.T) {
+	previous := runtime.GOMAXPROCS(4)
+	defer runtime.GOMAXPROCS(previous)
+	ctx := context.Background()
+	rt, err := compute.New(ctx, compute.Options{}.WithBackend(cpu.New()), compute.Options{}.WithKernels(cpu.KernelsWithWorkers(4)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	d, err := rt.Open(ctx, device.ID{Kind: device.KindCPU, Driver: "go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := rt.Execution(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 4*32768 + 7
+	data := make([]float64, n)
+	other := make([]float64, n)
+	for i := range data {
+		data[i] = float64(i%7 - 3)
+		other[i] = float64(i%5 - 2)
+	}
+	var dot, norm1, squares float64
+	for i, v := range data {
+		dot += v * other[i]
+		norm1 += math.Abs(v)
+		squares += v * v
+	}
+	x, err := view.NewVector(d, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, err := view.NewVector(d, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := vector.Float64()
+	got, err := o.Dot(ctx, e, x, y)
+	if err != nil || got != dot {
+		t.Fatalf("dot %v %v", got, err)
+	}
+	got, err = o.Norm1(ctx, e, x)
+	if err != nil || got != norm1 {
+		t.Fatalf("norm1 %v %v", got, err)
+	}
+	got, err = o.Norm2(ctx, e, x)
+	if err != nil || math.Abs(got-math.Sqrt(squares)) > 1e-8 {
+		t.Fatalf("norm2 %v %v", got, err)
+	}
+	data[0] = math.Inf(1)
+	data[n-1] = math.NaN()
+	got, err = o.Norm2(ctx, e, x)
+	if err != nil || !math.IsNaN(got) {
+		t.Fatalf("NaN precedence %v %v", got, err)
+	}
+	data[0] = math.MaxFloat64
+	data[n-1] = 0
+	for i := 1; i < n; i++ {
+		data[i] = 0
+	}
+	got, err = o.Norm2(ctx, e, x)
+	if err != nil || got != math.MaxFloat64 {
+		t.Fatalf("scaled merge %v %v", got, err)
 	}
 }

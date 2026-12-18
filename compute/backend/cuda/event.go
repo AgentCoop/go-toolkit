@@ -59,8 +59,11 @@ func (e *nativeEvent) Wait(ctx context.Context) error {
 	}
 	if ctx.Done() != nil {
 		// Poll cancellable waits without holding a native handle across sleep.
-		ticker := time.NewTicker(time.Millisecond)
-		defer ticker.Stop()
+		delay := 20 * time.Microsecond
+		timer := time.NewTimer(delay)
+		defer timer.Stop()
+		// Check immediately, then back off for sustained waits. The
+		// scheduler determines actual wakeup precision.
 		for {
 			ready, err := e.Ready()
 			if ready || err != nil {
@@ -69,7 +72,9 @@ func (e *nativeEvent) Wait(ctx context.Context) error {
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-ticker.C:
+			case <-timer.C:
+				delay = min(delay*2, time.Millisecond)
+				timer.Reset(delay)
 			}
 		}
 	}

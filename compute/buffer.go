@@ -154,7 +154,7 @@ func (b *Buffer) transferAsync(ctx context.Context, s *Stream, offset int, data 
 	if err := s.begin(ctx); err != nil {
 		return err
 	}
-	defer s.exec.device.runtime.active.Done()
+	defer s.exec.device.end()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
@@ -175,4 +175,29 @@ func (b *Buffer) transferAsync(ctx context.Context, s *Stream, offset int, data 
 		return q.Upload(native, offset, data)
 	}
 	return q.Download(native, offset, data)
+}
+
+// MemoryStats reports the device's managed allocation/cache usage.
+func (e *Execution) MemoryStats(ctx context.Context) (memory.Stats, error) {
+	var stats memory.Stats
+	err := e.Run(ctx, func(_ context.Context, k KernelContext) error {
+		m, ok := k.Device().(memory.Manager)
+		if !ok {
+			return backend.ErrUnsupportedCapability
+		}
+		stats = m.MemoryStats()
+		return nil
+	})
+	return stats, err
+}
+
+// TrimMemory releases cached allocations but does not invalidate live buffers.
+func (e *Execution) TrimMemory(ctx context.Context) error {
+	return e.Run(ctx, func(_ context.Context, k KernelContext) error {
+		m, ok := k.Device().(memory.Manager)
+		if !ok {
+			return backend.ErrUnsupportedCapability
+		}
+		return m.TrimMemory()
+	})
 }

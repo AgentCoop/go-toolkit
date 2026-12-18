@@ -9,6 +9,8 @@ import (
 	"go-toolkit/compute/descriptor"
 	"go-toolkit/compute/device"
 	"go-toolkit/compute/dispatch"
+	"go-toolkit/compute/ops/linalg"
+	"go-toolkit/compute/ops/sparse"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
 )
@@ -18,28 +20,73 @@ import (
 // available Go scheduler parallelism. Register it with Options.WithKernels.
 func Kernels() backend.KernelProviderFunc { return KernelsWithWorkers(0) }
 
-// KernelsWithWorkers caps the number of workers per elementwise operation.
+// KernelsWithWorkers caps the number of workers per numerical operation.
 // Zero selects runtime.GOMAXPROCS(0) dynamically; one forces serial execution.
-// Small vectors and reductions remain serial. Negative limits are invalid.
-func KernelsWithWorkers(workers int) backend.KernelProviderFunc {
+// Small vectors remain serial. Reductions merge partials in partition order. Negative limits are invalid.
+func KernelsWithWorkers(workers int) backend.KernelProviderFunc { return kernels(workers, true) }
+
+// PortableKernelsWithWorkers disables optimized architecture-specific candidates.
+func PortableKernelsWithWorkers(workers int) backend.KernelProviderFunc {
+	return kernels(workers, false)
+}
+func kernels(workers int, simd bool) backend.KernelProviderFunc {
 	return func(r *dispatch.Registry) error {
 		if workers < 0 {
 			return fmt.Errorf("cpu: negative worker limit %d", workers)
 		}
-		if err := registerVector(r, vector.Float64(), workers); err != nil {
+		if err := registerVector(r, vector.Float64(), workers, simd); err != nil {
 			return err
 		}
-		if err := registerVector(r, vector.Complex128(), workers); err != nil {
+		if err := registerVector(r, vector.Complex128(), workers, simd); err != nil {
 			return err
 		}
-		if err := registerVector(r, vector.Float32(), workers); err != nil {
+		if err := registerVector(r, vector.Float32(), workers, simd); err != nil {
 			return err
 		}
-		return registerVector(r, vector.Complex64(), workers)
+		if err := registerVector(r, vector.Complex64(), workers, simd); err != nil {
+			return err
+		}
+		for _, reg := range []func() error{
+			func() error {
+				return registerExtrema(r, vector.Float32(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float32, Layout: descriptor.Strided}, workers)
+			},
+			func() error {
+				return registerExtrema(r, vector.Float64(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float64, Layout: descriptor.Strided}, workers)
+			},
+			func() error {
+				return registerSparse(r, sparse.Float32(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float32, Layout: descriptor.CSR}, workers)
+			},
+			func() error {
+				return registerSparse(r, sparse.Float64(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float64, Layout: descriptor.CSR}, workers)
+			},
+			func() error {
+				return registerSparse(r, sparse.Complex64(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Complex64, Layout: descriptor.CSR}, workers)
+			},
+			func() error {
+				return registerSparse(r, sparse.Complex128(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Complex128, Layout: descriptor.CSR}, workers)
+			},
+			func() error {
+				return registerLinalg(r, linalg.Float32(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float32, Layout: descriptor.Strided}, workers)
+			},
+			func() error {
+				return registerLinalg(r, linalg.Float64(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float64, Layout: descriptor.Strided}, workers)
+			},
+			func() error {
+				return registerLinalg(r, linalg.Complex64(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Complex64, Layout: descriptor.Strided}, workers)
+			},
+			func() error {
+				return registerLinalg(r, linalg.Complex128(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Complex128, Layout: descriptor.Strided}, workers)
+			},
+		} {
+			if err := reg(); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 }
 
-func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T], workers int) error {
+func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T], workers int, simd bool) error {
 	key := dispatch.Key{Device: device.KindCPU, DType: view.DTypeOf[T](), Layout: descriptor.Strided}
 	axpyFn := vector.AXPYKernel[T](func(ctx context.Context, call compute.KernelContext, y, x view.Vector[T], alpha T) error {
 		return axpy(ctx, call, y, x, alpha, workers)
@@ -65,22 +112,31 @@ func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T
 			return err
 		}
 	}
-	if err := register(r, o.DotOp, key, dotKernel[T](false)); err != nil {
+	if err := register(r, o.DotOp, key, dotKernel[T](false, workers)); err != nil {
 		return err
 	}
-	if err := register(r, o.DotConjOp, key, dotKernel[T](true)); err != nil {
+	if err := register(r, o.DotConjOp, key, dotKernel[T](true, workers)); err != nil {
 		return err
 	}
-	if err := register(r, o.Norm1Op, key, normKernel[T](norm1)); err != nil {
+	if err := register(r, o.Norm1Op, key, normKernel[T](norm1, workers)); err != nil {
 		return err
 	}
-	if err := register(r, o.Norm2Op, key, normKernel[T](norm2)); err != nil {
+	if err := register(r, o.Norm2Op, key, normKernel[T](norm2, workers)); err != nil {
 		return err
 	}
-	if err := register(r, o.NormInfOp, key, normKernel[T](normInf)); err != nil {
+	if err := register(r, o.NormInfOp, key, normKernel[T](normInf, workers)); err != nil {
 		return err
 	}
-	return registerScalarAsync(r, o, key, workers)
+	if err := registerScalarAsync(r, o, key, workers); err != nil {
+		return err
+	}
+	if err := registerExtended(r, o, key, workers); err != nil {
+		return err
+	}
+	if simd {
+		return registerSIMD(r, o, key, workers)
+	}
+	return nil
 }
 
 func register[F any](r *dispatch.Registry, op dispatch.Operation[F], key dispatch.Key, fn F) error {

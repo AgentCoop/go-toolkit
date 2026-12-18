@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"go-toolkit/compute"
-	"go-toolkit/compute/descriptor"
 	"go-toolkit/compute/dispatch"
 	"go-toolkit/compute/view"
 )
@@ -60,16 +59,15 @@ func validate[T Number](ctx context.Context, exec *compute.Execution, write bool
 func execute[F, R any, T Number](ctx context.Context, exec *compute.Execution, op dispatch.Operation[F],
 	invoke func(context.Context, compute.KernelContext, F) (R, error), primary view.Vector[T], other ...view.Vector[T]) (R, error) {
 	var zero, result R
-	var inline [2]descriptor.Descriptor
+	var inline [2]dispatch.VectorOperand
 	operands := inline[:1]
-	operands[0] = primary.Descriptor()
+	operands[0] = vectorOperand(primary)
 	for _, x := range other {
-		operands = append(operands, x.Descriptor())
+		operands = append(operands, vectorOperand(x))
 	}
-	req := dispatch.Request{Device: exec.Device().Info(), Operands: operands}
-	key := dispatch.Key{Device: req.Device.ID.Kind, DType: operands[0].DType, Layout: operands[0].Layout}
+	info := exec.Device().Info()
 	err := exec.Run(ctx, func(c context.Context, k compute.KernelContext) error {
-		fn, err := dispatch.Resolve(exec.Dispatcher(), op, key, req)
+		fn, err := dispatch.ResolveVector(exec.Dispatcher(), op, info, exec.Options().Deterministic, operands...)
 		if err != nil {
 			return err
 		}
@@ -159,4 +157,8 @@ func (o Operations[T]) norm(ctx context.Context, exec *compute.Execution, op dis
 		return 0, err
 	}
 	return execute(ctx, exec, op, func(c context.Context, k compute.KernelContext, f NormKernel[T]) (float64, error) { return f(c, k, x) }, x)
+}
+
+func vectorOperand[T Number](v view.Vector[T]) dispatch.VectorOperand {
+	return dispatch.VectorOperand{DType: view.DTypeOf[T](), Length: v.Len(), Stride: v.Stride()}
 }

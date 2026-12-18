@@ -20,7 +20,7 @@ err = s.Synchronize(ctx)
 ```
 
 Check every error. Submission only means work was accepted, not completed.
-CPU streams run ordered tasks on one queue worker; large vector kernels still
+CPU streams run ordered tasks on one bounded queue worker; large vector kernels still
 use their existing parallel worker policy. CUDA streams enqueue directly in
 the driver on nonblocking native streams. There is no implicit CPU fallback,
 global current stream, or per-operation goroutine.
@@ -39,7 +39,7 @@ surface at event queries/waits or synchronization. No automatic retries.
 
 Close drains a stream and releases resources; Runtime.Close rejects admission,
 drains and closes every surviving stream, destroys remaining events, then
-closes devices. Do not recursively submit, wait or close the stream from its own callback,
+closes devices. Individual device closure drains that device only. Do not recursively submit, wait or close the stream from its own callback,
 or call Runtime.Close from a callback.
 Trusted native callbacks must respect KernelContext.NativeStream; public
 operators use separate async dispatch tokens so sync-only custom kernels are
@@ -52,8 +52,9 @@ before returning. Async downloads copy into pinned staging and publish into
 the destination Go slice when Ready is true, Wait completes on a subsequent
 event in that stream, or the stream synchronizes/closes successfully. A
 GPU-side WaitEvent alone does not publish a host download. Do not read or
-modify destination slices before host completion. Native staging is allocated
-per transfer; pooling is not yet implemented. Buffer.Close synchronizes native
+modify destination slices before host completion. Native staging is cached after DMA completion; configured pending transfer
+limits may drain the stream early. CPU queue admission can wait for capacity
+or context cancellation; admission cannot interrupt every backend mutex wait. Buffer.Close synchronizes native
 work before releasing storage (it may wait for other streams on the device).
 
 A one-element vector is used as a scalar view:

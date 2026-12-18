@@ -29,11 +29,15 @@ type gpuInfo struct {
 const driverName = "nvidia"
 
 type launchArgs struct {
-	stream    uintptr
-	n, ys, xs int
-	y, x      uint64
-	alpha     float64
-	f32       bool
+	stream           uintptr
+	n, ys, xs        int
+	y, x             uint64
+	alpha, beta      float64
+	aux              uint64
+	cols, rs, cs     int
+	inner, br, bc    int
+	offsets, indices uint64
+	f32              bool
 }
 
 // DriverError preserves the native CUresult and operation for diagnostics.
@@ -59,4 +63,12 @@ type streamDriver interface {
 	syncEvent(ctx, event uintptr) error
 	destroyEvent(ctx, event uintptr) error
 	waitEvent(ctx, stream, event uintptr) error
+}
+
+// functionDriver resolves a module's named entries once per opened context.
+// Older test drivers can continue to model launch by name.
+type functionDriver interface {
+	function(ctx, module uintptr, name string) (uintptr, error)
+	launchFunction(ctx, fn uintptr, name string, args launchArgs) error
+	reduceFunction(ctx, fn uintptr, name string, args reductionArgs) error
 }

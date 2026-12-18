@@ -85,48 +85,41 @@ func copyVector[T vector.Number](ctx context.Context, _ compute.KernelContext, d
 	})
 }
 
-func dotKernel[T vector.Number](conj bool) vector.DotKernel[T] {
+func dotKernel[T vector.Number](conj bool, workers int) vector.DotKernel[T] {
 	return func(ctx context.Context, _ compute.KernelContext, x, y view.Vector[T]) (T, error) {
-		var sum T
-		n := x.Len()
 		xd, xo := x.HostStorage()
 		yd, yo := y.HostStorage()
 		xs, ys := x.Stride(), y.Stride()
+		merge := func(a *T, b T) { *a += b }
 		if xs == 1 && ys == 1 {
-			xx, yy := xd[xo:xo+n], yd[yo:yo+n]
-			err := blocks(ctx, n, func(lo, hi int) {
+			xx, yy := xd[xo:xo+x.Len()], yd[yo:yo+y.Len()]
+			return reduceBlocks(ctx, x.Len(), workers, func(sum *T, lo, hi int) {
+				v := *sum
 				if conj {
 					for i := lo; i < hi; i++ {
-						sum += conjugate(xx[i]) * yy[i]
+						v += conjugate(xx[i]) * yy[i]
 					}
 				} else {
 					for i := lo; i < hi; i++ {
-						sum += xx[i] * yy[i]
+						v += xx[i] * yy[i]
 					}
 				}
-			})
-			if err != nil {
-				var zero T
-				return zero, err
-			}
-			return sum, nil
+				*sum = v
+			}, merge)
 		}
-		err := blocks(ctx, n, func(lo, hi int) {
+		return reduceBlocks(ctx, x.Len(), workers, func(sum *T, lo, hi int) {
+			v := *sum
 			if conj {
 				for i := lo; i < hi; i++ {
-					sum += conjugate(xd[xo+i*xs]) * yd[yo+i*ys]
+					v += conjugate(xd[xo+i*xs]) * yd[yo+i*ys]
 				}
 			} else {
 				for i := lo; i < hi; i++ {
-					sum += xd[xo+i*xs] * yd[yo+i*ys]
+					v += xd[xo+i*xs] * yd[yo+i*ys]
 				}
 			}
-		})
-		if err != nil {
-			var zero T
-			return zero, err
-		}
-		return sum, nil
+			*sum = v
+		}, merge)
 	}
 }
 
@@ -231,44 +224,71 @@ func addComponents[T vector.Number](s *scaledSquares, x T) {
 	}
 }
 
-func normKernel[T vector.Number](kind normKind) vector.NormKernel[T] {
+// merge combines stable sums without squaring their absolute scale.
+func (s *scaledSquares) merge(b scaledSquares) {
+	s.nan = s.nan || b.nan
+	s.infinite = s.infinite || b.infinite
+	if b.scale == 0 {
+		return
+	}
+	if b.scale > s.scale {
+		q := s.scale / b.scale
+		s.squares = b.squares + s.squares*q*q
+		s.scale = b.scale
+	} else {
+		q := b.scale / s.scale
+		s.squares += b.squares * q * q
+	}
+}
+
+type normState struct {
+	value float64
+	nan   bool
+}
+
+func normKernel[T vector.Number](kind normKind, workers int) vector.NormKernel[T] {
 	return func(ctx context.Context, _ compute.KernelContext, x view.Vector[T]) (float64, error) {
 		data, off := x.HostStorage()
 		stride := x.Stride()
 		if kind == norm2 {
-			var s scaledSquares
-			err := blocks(ctx, x.Len(), func(lo, hi int) {
+			s, err := reduceBlocks(ctx, x.Len(), workers, func(s *scaledSquares, lo, hi int) {
 				for i := lo; i < hi; i++ {
-					addComponents(&s, data[off+i*stride])
+					addComponents(s, data[off+i*stride])
 				}
-			})
+			}, func(s *scaledSquares, b scaledSquares) { s.merge(b) })
 			if err != nil {
 				return 0, err
 			}
 			return s.result(), nil
 		}
-		var result float64
-		var nan bool
-		err := blocks(ctx, x.Len(), func(lo, hi int) {
+		merge := func(s *normState, b normState) {
+			s.nan = s.nan || b.nan
+			if kind == norm1 {
+				s.value += b.value
+			} else {
+				s.value = max(s.value, b.value)
+			}
+		}
+		s, err := reduceBlocks(ctx, x.Len(), workers, func(s *normState, lo, hi int) {
 			for i := lo; i < hi; i++ {
 				a := magnitude(data[off+i*stride])
 				if math.IsNaN(a) {
-					nan = true
+					s.nan = true
 					continue
 				}
 				if kind == norm1 {
-					result += a
+					s.value += a
 				} else {
-					result = max(result, a)
+					s.value = max(s.value, a)
 				}
 			}
-		})
+		}, merge)
 		if err != nil {
 			return 0, err
 		}
-		if nan {
+		if s.nan {
 			return math.NaN(), nil
 		}
-		return result, nil
+		return s.value, nil
 	}
 }
