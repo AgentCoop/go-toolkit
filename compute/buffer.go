@@ -7,11 +7,13 @@ import (
 
 	"go-toolkit/compute/backend"
 	"go-toolkit/compute/memory"
+	"go-toolkit/compute/stream"
 )
 
 // Buffer is an owned allocation bound to one exact opened device. It is not
 // copied, and its capacity is immutable. Views borrow it without extending
-// its lifetime; Close or runtime shutdown invalidates execution through them.
+// its lifetime; Close or runtime shutdown invalidates future execution through
+// them. The CUDA backend drains native work before freeing storage.
 type Buffer struct {
 	self   *Buffer
 	device *Device
@@ -125,4 +127,52 @@ func (k KernelContext) Buffer(b *Buffer) (memory.Buffer, error) {
 		return nil, memory.ErrClosed
 	}
 	return b.native, nil
+}
+
+// WriteAsync snapshots src and submits a host-to-device copy to s. The
+// destination must not be accessed outside s until explicitly synchronized.
+func (b *Buffer) WriteAsync(ctx context.Context, s *Stream, offset int, src []byte) error {
+	return b.transferAsync(ctx, s, offset, src, true)
+}
+
+// ReadAsync submits a device-to-host copy. Do not access dst until a marker
+// recorded after the copy on this stream has completed, or the stream drains.
+func (b *Buffer) ReadAsync(ctx context.Context, s *Stream, offset int, dst []byte) error {
+	return b.transferAsync(ctx, s, offset, dst, false)
+}
+
+func (b *Buffer) transferAsync(ctx context.Context, s *Stream, offset int, data []byte, upload bool) error {
+	if !b.initialized() {
+		return memory.ErrInvalidBuffer
+	}
+	if err := memory.CheckRange(b.size, offset, len(data)); err != nil {
+		return err
+	}
+	if s.Device() != b.device {
+		return ErrForeignDevice
+	}
+	if err := s.begin(ctx); err != nil {
+		return err
+	}
+	defer s.exec.device.runtime.active.Done()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return stream.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	q, ok := s.handle.(stream.TransferStream)
+	if !ok {
+		return backend.ErrUnsupportedCapability
+	}
+	native, err := (KernelContext{device: s.exec.device}).Buffer(b)
+	if err != nil {
+		return err
+	}
+	if upload {
+		return q.Upload(native, offset, data)
+	}
+	return q.Download(native, offset, data)
 }

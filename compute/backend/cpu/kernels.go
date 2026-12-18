@@ -41,20 +41,29 @@ func KernelsWithWorkers(workers int) backend.KernelProviderFunc {
 
 func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T], workers int) error {
 	key := dispatch.Key{Device: device.KindCPU, DType: view.DTypeOf[T](), Layout: descriptor.Strided}
-	if err := register(r, o.AXPYOp, key, vector.AXPYKernel[T](func(ctx context.Context, call compute.KernelContext, y, x view.Vector[T], alpha T) error {
+	axpyFn := vector.AXPYKernel[T](func(ctx context.Context, call compute.KernelContext, y, x view.Vector[T], alpha T) error {
 		return axpy(ctx, call, y, x, alpha, workers)
-	})); err != nil {
-		return err
+	})
+	for _, op := range []dispatch.Operation[vector.AXPYKernel[T]]{o.AXPYOp, o.AXPYAsyncOp} {
+		if err := register(r, op, key, axpyFn); err != nil {
+			return err
+		}
 	}
-	if err := register(r, o.ScaleOp, key, vector.ScaleKernel[T](func(ctx context.Context, call compute.KernelContext, x view.Vector[T], alpha T) error {
+	scaleFn := vector.ScaleKernel[T](func(ctx context.Context, call compute.KernelContext, x view.Vector[T], alpha T) error {
 		return scale(ctx, call, x, alpha, workers)
-	})); err != nil {
-		return err
+	})
+	for _, op := range []dispatch.Operation[vector.ScaleKernel[T]]{o.ScaleOp, o.ScaleAsyncOp} {
+		if err := register(r, op, key, scaleFn); err != nil {
+			return err
+		}
 	}
-	if err := register(r, o.CopyOp, key, vector.CopyKernel[T](func(ctx context.Context, call compute.KernelContext, dst, src view.Vector[T]) error {
+	copyFn := vector.CopyKernel[T](func(ctx context.Context, call compute.KernelContext, dst, src view.Vector[T]) error {
 		return copyVector(ctx, call, dst, src, workers)
-	})); err != nil {
-		return err
+	})
+	for _, op := range []dispatch.Operation[vector.CopyKernel[T]]{o.CopyOp, o.CopyAsyncOp} {
+		if err := register(r, op, key, copyFn); err != nil {
+			return err
+		}
 	}
 	if err := register(r, o.DotOp, key, dotKernel[T](false)); err != nil {
 		return err
@@ -68,7 +77,10 @@ func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T
 	if err := register(r, o.Norm2Op, key, normKernel[T](norm2)); err != nil {
 		return err
 	}
-	return register(r, o.NormInfOp, key, normKernel[T](normInf))
+	if err := register(r, o.NormInfOp, key, normKernel[T](normInf)); err != nil {
+		return err
+	}
+	return registerScalarAsync(r, o, key, workers)
 }
 
 func register[F any](r *dispatch.Registry, op dispatch.Operation[F], key dispatch.Key, fn F) error {

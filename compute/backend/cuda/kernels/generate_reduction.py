@@ -74,11 +74,21 @@ loop:
                  else f"    mov.{acc} %value, %input;\n")
         if op.startswith("abs_"):
             body += "    abs.f64 %value, %value;\n"
-        elif op == "scaled_square":
+        elif op in ("scaled_square", "scaled_square_device"):
             body += """    div.rn.f64 %value, %value, %scale;
     mul.rn.f64 %value, %value, %value;
 """
     body += combine("%sum","%value")
+    if op == "scaled_square_device":
+        body = body.replace("    mov.u32 %r0, %ctaid.x;", "    ld.global.f64 %scale, [%rd3];\n    mov.u32 %r0, %ctaid.x;")
+        body = body.replace("loop:\n", """    setp.eq.f64 %p, %scale, 0d0000000000000000;
+    @%p bra partial;
+    setp.nan.f64 %p, %scale, %scale;
+    @%p bra partial;
+    setp.eq.f64 %p, %scale, 0d7ff0000000000000;
+    @%p bra partial;
+loop:
+""")
     body += """    add.u64 %rd6, %rd6, %rd7;
     bra loop;
 partial:
@@ -155,10 +165,44 @@ done:
 """
     return body
 
+FINALIZE = """
+.visible .entry norm2_finalize(
+    .param .u64 n, .param .u64 x, .param .s64 xs,
+    .param .u64 y, .param .s64 ys, .param .u64 out,
+    .param .f64 scale
+)
+.reqntid 256, 1, 1
+{
+    .reg .pred %p;
+    .reg .b32 %lane;
+    .reg .b64 %x,%y,%out;
+    .reg .f64 %s,%v;
+    mov.u32 %lane,%tid.x;
+    setp.ne.u32 %p,%lane,0;
+    @%p bra done;
+    ld.param.u64 %x,[x];
+    ld.param.u64 %y,[y];
+    ld.param.u64 %out,[out];
+    ld.global.f64 %s,[%x];
+    setp.eq.f64 %p,%s,0d0000000000000000;
+    @%p bra write;
+    setp.nan.f64 %p,%s,%s;
+    @%p bra write;
+    setp.eq.f64 %p,%s,0d7ff0000000000000;
+    @%p bra write;
+    ld.global.f64 %v,[%y];
+    sqrt.rn.f64 %v,%v;
+    mul.rn.f64 %s,%s,%v;
+write:
+    st.global.f64 [%out],%s;
+done:
+    ret;
+}
+"""
 for filename, header, warp in (
         ("reduction.ptx", PORTABLE_HEADER, False),
         ("reduction_warp.ptx", WARP_HEADER, True)):
     Path(__file__).with_name(filename).write_text(
         header + "".join(entry(op, dtype, warp) for dtype in ("f32","f64")
-                         for op in ("dot","sum","abs_sum","abs_max","scaled_square"))
+                         for op in ("dot","sum","abs_sum","abs_max","scaled_square","scaled_square_device")) + FINALIZE
     )

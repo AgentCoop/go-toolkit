@@ -14,24 +14,49 @@ operations including memory release. Context destruction reclaims any
 remaining allocations and modules. No asynchronous work outlives Run.
 
 The provider uses stable Driver API entry points (not the CUDA runtime API).
-Device discovery records the name, total global memory and compute capability.
+Device discovery records the name, total global memory, compute capability
+and supported CUDA driver API version (via cuDriverGetVersion).
 Memory allocation and byte transfers are available on any working CUDA device
 supported by the driver. Allocation returns uninitialized storage.
 The real vector kernels support a portable baseline of compute capability 5.0
-(Maxwell) or newer: AXPY, Scale, Copy, Dot, DotConj, Norm1, Norm2 and NormInf
+(Maxwell) or newer and CUDA driver API 9.0 or newer: AXPY, Scale, Copy, Dot, DotConj, Norm1, Norm2 and NormInf
 for float32 and float64, including signed input strides, broadcast reads and
 exact aliases. DotConj shares the real Dot implementation.
-Discovery reports the exact compute capability (e.g. `cuda.cc6.1`) and the
-architecture eligibility feature `cuda.vector_ptx`. Eligibility does not
-guarantee driver JIT availability. AXPY uses separate round-to-nearest
+Discovery reports the exact compute capability (e.g. `cuda.cc6.1`),
+CUDA API version (e.g. `cuda.api13.0`), and eligibility features
+`cuda.vector_ptx` and `cuda.reduction_warp_ptx7` where applicable. These
+features indicate compatibility, not successful JIT compilation. AXPY uses separate round-to-nearest
 multiply/add, not FMA. Unsupported kernels (including complex scalar types)
 and GPUs below the baseline fail through the existing dispatcher. There is
 no implicit CPU fallback or staging.
 
+## PTX module variants
+
+| Module | PTX ISA | Minimum compute capability | Minimum CUDA driver API |
+| --- | --- | --- | --- |
+| vector.ptx | 6.0 | 5.0 | 9.0 |
+| reduction.ptx | 6.0 | 5.0 | 9.0 |
+| reduction_warp.ptx | 7.0 | 6.0 | 11.0 |
+
+`cuda.New()` automatically prefers compatible optimized variants;
+`cuda.NewPortable()` forces the original baseline modules. The generic
+module descriptor records minimum compute capability and driver API version,
+image bytes and its variant ID. A successful selection is cached per opened
+context and module family. If an optional optimized image is rejected with
+CUDA_ERROR_NO_BINARY_FOR_GPU or CUDA_ERROR_UNSUPPORTED_PTX_VERSION at module
+load time, the portable CUDA module can be selected before any kernel launch.
+Invalid PTX, OOM, missing JIT compiler, other errors and kernel launch failures
+are propagated; they are not retried on another implementation. No CPU fallback
+is introduced.
+
 ## Reduction pipeline
 
-The reduction module uses a grid-stride traversal with 256 threads per block
-and a fixed shared-memory binary tree. The first launch emits one partial per
+Both reduction modules use a grid-stride traversal with 256 threads per block.
+The portable implementation reduces via a shared-memory binary tree. The newer
+PTX 7.0 tier uses warp shuffles to exchange 32-bit words (including both halves
+of each FP64 accumulator), then uses shared memory for only eight warp partials
+and one block-wide barrier. All 32 warp lanes participate, including lanes with
+no input elements. The first launch emits one partial per
 block (at most 1024); a second single-block launch combines the partials when
 needed. The context lazily allocates and reuses an 8200-byte workspace
 containing disjoint partial and scalar-result storage. It is reclaimed by
@@ -42,8 +67,8 @@ native kernel cannot be interrupted.
 
 Dot accumulates in the input precision and returns that precision. All norms
 accumulate and return float64, including float32 inputs. The fixed reduction
-order is deterministic on a given kernel implementation but need not match
-the CPU serial association or bit pattern. Norm1 and NormInf propagate NaN
+order is deterministic for each variant, but the two GPU variants and the CPU
+serial loop may associate additions differently and need not be bit-identical. Norm1 and NormInf propagate NaN
 even in the presence of infinity. Norm2 first computes max(abs(x)), then
 accumulates sum((x/scale)^2) for finite nonzero scale, and returns
 scale*sqrt(sum). NaN, infinity and zero are returned before division.
@@ -88,15 +113,17 @@ access panics with ErrHostAccess.
 ## Build and verification
 
 The elementwise and reduction kernels are generated from device-only PTX
-templates. The checked-in PTX uses ISA version 6.0 with a minimum target of
-`sm_50`.
+templates. The baseline uses PTX ISA 6.0 and target `sm_50`; the optimized
+reduction module uses PTX ISA 7.0 and target `sm_60`. Both reduction images
+are generated from the same arithmetic template and expose identical entry
+points and launch ABI.
 The native driver loads the NUL-terminated embedded PTX using
 `cuModuleLoadData` and JIT-compiles it for the actual GPU. Each of the vector and reduction modules is loaded
 lazily once per opened CUDA context and reused by subsequent operations.
 The toolkit is not required for normal builds or runtime; the installed
 NVIDIA driver must include its PTX JIT compiler. Missing JIT support, unsupported
 PTX versions and module-load errors are reported without CPU fallback.
-Regenerate the portable PTX from this directory (Python 3 only):
+Regenerate all PTX variants from this directory (Python 3 only):
 
 ```sh
 go generate
@@ -122,9 +149,12 @@ The tests are separated by responsibility:
   reuse, cancellation and launch/JIT errors.
 - `reduction_test.go`: fixed-tree launch geometry, reusable workspace, numerical
   edge cases, empty reductions, cancellation and simulated native failures.
+- `module_test.go`: module capability selection, safe fallback, forced portable
+  mode and real hardware verification of both variants.
 - `hardware_test.go`: real NVIDIA driver integration and numerical verification.
 - `benchmark_test.go`: elementwise CPU and CUDA performance comparisons.
-- `reduction_benchmark_test.go`: reduction CPU and CUDA performance comparisons.
+- `reduction_benchmark_test.go`: reduction CPU and CUDA performance comparisons,
+  plus a separate baseline-vs-warp benchmark.
 
 Simulated-driver tests require neither CUDA nor cgo and cannot skip because a
 GPU is missing. The separate `hardware_test.go` integration test
@@ -135,13 +165,13 @@ reductions across the capped grid and IEEE exceptional/very large/very small
 values, and exercises independent native CUDA contexts on the same GPU.
 
 Hardware discovery skips when CUDA is unavailable in the ordinary test suite.
-Below compute capability 5.0, device storage is tested but vector execution is
-skipped. With `CUDA_REQUIRE_GPU=1`, a working NVIDIA driver and successful
+Below compute capability 5.0 or CUDA API 9.0, device storage is tested but vector
+execution is skipped. With `CUDA_REQUIRE_GPU=1`, a working NVIDIA driver and successful
 PTX kernel execution are required; neither condition may silently skip. Use `-count=1`
 to bypass Go's test result cache when validating the installed driver.
 
-Verified by forcing uncached PTX JIT on a Quadro P2000 (SM 6.1) with NVIDIA
-driver 580.196.11 on Linux. Other architectures are covered by simulated
+Verified both baseline and optimized variants by forcing uncached PTX JIT on
+a Quadro P2000 (SM 6.1) with NVIDIA driver 580.196.11 (CUDA API 13.0) on Linux. Other architectures are covered by simulated
 dispatch and launch tests, not actual GPU execution.
 To benchmark reductions, including scalar return costs, run:
 
@@ -155,3 +185,43 @@ vector uploads, while CUDATransfer includes them. Initialization and module/
 scratch warmup are excluded. Both CUDA modes include synchronous execution
 and scalar readback. Reported MB/s counts logical input bytes, not actual GPU
 or PCIe traffic.
+
+
+To require the newer module and test both versions on actual hardware:
+
+```sh
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_WARP_PTX=1 CUDA_CACHE_DISABLE=1 \
+  go test ./compute/backend/cuda -run '^TestCUDAHardwarePTXVariants$' -count=1 -v
+```
+
+Compare the two reduction implementations on the same GPU:
+
+```sh
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_WARP_PTX=1 \
+  go test ./compute/backend/cuda -run '^$' \
+  -bench '^BenchmarkReductionPTXVariants$' -benchtime=70ms -count=3 -cpu="$(nproc)"
+```
+
+The benchmark verifies which variant was actually loaded and includes only
+device-resident input execution and scalar readback. The newer module reduces
+shared-memory traffic and synchronization, but is not guaranteed faster for
+every architecture, operation or vector size. On the Quadro P2000 the measured
+results were mixed; portable mode remains available for workloads where it wins.
+
+
+## Native asynchronous execution
+
+Execution.NewStream creates a nonblocking CUDA stream. Stream-aware vector
+and reduction kernels launch into the provided stream, without synchronizing
+the entire context after each launch. CUDA events provide query, wait and
+stream-to-stream dependencies. Each stream has independent reusable reduction
+scratch; Norm2 performs all passes and finalization on the device in both
+portable and warp-shuffle PTX modules. The synchronous APIs remain unchanged.
+UploadAsync and DownloadAsync use native page-locked staging allocations,
+not Go memory retained by native code. See [stream contracts](../../stream/README.md)
+for host publication and ownership rules.
+
+```sh
+CUDA_REQUIRE_GPU=1 CUDA_CACHE_DISABLE=1 go test -count=1   ./compute/backend/cuda -run 'TestCUDAHardware(Stream|Async)'
+CUDA_REQUIRE_GPU=1 go test ./compute/backend/cuda -run '^$'   -bench '^BenchmarkCUDAStreamBatch$' -benchtime=200ms -count=3
+```

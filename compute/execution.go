@@ -7,6 +7,7 @@ import (
 	"go-toolkit/compute/backend"
 	"go-toolkit/compute/device"
 	"go-toolkit/compute/dispatch"
+	"go-toolkit/compute/stream"
 )
 
 var (
@@ -39,11 +40,18 @@ func (e *Execution) Dispatcher() *dispatch.Registry {
 }
 
 // KernelContext is a call-scoped borrowed token passed only to trusted
-// kernel code. It is valid for the duration of a Run callback. Do not retain
-// it, close its provider handle, or start work that outlives the callback.
+// kernel code. It is valid for the duration of its Run or Submit callback. Do not retain
+// it or close its provider handle. Only stream-aware callbacks may enqueue
+// native work that outlives the callback, into the borrowed NativeStream.
 type KernelContext struct {
 	device *Device
+	stream stream.Stream
 }
+
+// NativeStream returns the borrowed native queue, or nil for synchronous
+// execution and ordered software streams. Only stream-aware kernels may
+// submit asynchronous native work.
+func (k KernelContext) NativeStream() stream.Stream { return k.stream }
 
 // Device returns the borrowed provider-side handle. This is a trusted-kernel
 // API, not an ownership transfer. Accessing it outside Run is unsupported.

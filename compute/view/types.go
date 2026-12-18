@@ -1,6 +1,7 @@
 // Package view binds numerical metadata to borrowed host slices or owned
 // device buffers. Views own neither the storage nor the compute device.
-// Sparse views remain host-only; asynchronous execution is not implemented.
+// Sparse views remain host-only. Borrowed host storage must stay valid and
+// unmodified by conflicting work until asynchronous operations complete.
 package view
 
 import (

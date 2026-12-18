@@ -1,8 +1,8 @@
 # Backend provider API
 
 Status: provider/device contracts, the portable CPU provider and the root
-runtime's synchronous execution API, typed kernel registration and portable
-vector kernels are implemented. Memory and stream interfaces below are proposals.
+runtime's synchronous and asynchronous execution API, typed kernel registration
+and vector kernels are implemented. Stream interfaces live in compute/stream.
 
 ## Design
 
@@ -19,7 +19,7 @@ These objects have distinct lifetimes:
 | device.ID / device.Info | Address within runtime / detached metadata snapshot | Value |
 | backend.Device | Open native/provider handle | Owned by runtime until closed |
 | compute.Device | Opaque runtime-local identity of one successful open | Owned by runtime |
-| compute.Execution | Explicit synchronous device binding | Runtime-scoped |
+| compute.Execution | Explicit device binding | Runtime-scoped |
 | compute.KernelContext | Borrowed provider handle for trusted kernel code | Call-scoped |
 
 Like the repository's other packages, concrete provider constructors return
@@ -330,3 +330,17 @@ CUDA kernel dispatch and synchronization are inside it. The reported MB/s is
 logical kernel traffic, not measured physical memory or PCIe bandwidth.
 Without CUDA_REQUIRE_GPU=1, unavailable CUDA cases are skipped while CPU
 benchmarks run normally.
+
+## Asynchronous queue capability
+
+An opened device may implement stream.Factory (from compute/stream). Both
+the CPU and CUDA devices do. The factory returns a provider-side stream.Stream,
+which accepts ordered submissions and returns stream.Event markers. These
+markers have exactly the same Ready, Wait(context.Context), and Close contract
+as runtime-owned events. The root runtime wraps handles only to enforce
+ownership, admission, and shutdown; CPU scheduling and native CUDA event
+waiting are backend implementation details. Devices without the capability
+return ErrUnsupportedCapability from Execution.NewStream. Optional asynchronous
+transfers are exposed by stream.TransferStream.
+
+See [stream contracts](../stream/README.md) for ordering and lifetime.

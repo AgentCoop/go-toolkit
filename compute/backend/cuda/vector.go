@@ -50,18 +50,32 @@ func Kernels() backend.KernelProviderFunc {
 }
 func registerVector[T realNumber](r *dispatch.Registry, o vector.Operations[T], suffix string) error {
 	key := dispatch.Key{Device: device.KindCUDA, DType: view.DTypeOf[T](), Layout: descriptor.Strided}
-	if err := register(r, o.AXPYOp, key, vector.AXPYKernel[T](func(ctx context.Context, k compute.KernelContext, y, x view.Vector[T], alpha T) error {
+	axpyFn := vector.AXPYKernel[T](func(ctx context.Context, k compute.KernelContext, y, x view.Vector[T], alpha T) error {
 		return runVector(ctx, k, "axpy_"+suffix, y, x, alpha)
-	})); err != nil {
-		return err
+	})
+	for _, op := range []dispatch.Operation[vector.AXPYKernel[T]]{o.AXPYOp, o.AXPYAsyncOp} {
+		if err := register(r, op, key, axpyFn); err != nil {
+			return err
+		}
 	}
-	if err := register(r, o.ScaleOp, key, vector.ScaleKernel[T](func(ctx context.Context, k compute.KernelContext, x view.Vector[T], alpha T) error {
+	scaleFn := vector.ScaleKernel[T](func(ctx context.Context, k compute.KernelContext, x view.Vector[T], alpha T) error {
 		return runVector(ctx, k, "scale_"+suffix, x, x, alpha)
-	})); err != nil {
-		return err
+	})
+	for _, op := range []dispatch.Operation[vector.ScaleKernel[T]]{o.ScaleOp, o.ScaleAsyncOp} {
+		if err := register(r, op, key, scaleFn); err != nil {
+			return err
+		}
 	}
-	if err := register(r, o.CopyOp, key, vector.CopyKernel[T](func(ctx context.Context, k compute.KernelContext, y, x view.Vector[T]) error {
+	copyFn := vector.CopyKernel[T](func(ctx context.Context, k compute.KernelContext, y, x view.Vector[T]) error {
 		return runVector(ctx, k, "copy_"+suffix, y, x, 0)
+	})
+	for _, op := range []dispatch.Operation[vector.CopyKernel[T]]{o.CopyOp, o.CopyAsyncOp} {
+		if err := register(r, op, key, copyFn); err != nil {
+			return err
+		}
+	}
+	if err := register(r, o.ScaleByScalarAsyncOp, key, vector.ScaleByScalarKernel[T](func(ctx context.Context, k compute.KernelContext, x, alpha view.Vector[T]) error {
+		return runVector(ctx, k, "scale_scalar_"+suffix, x, alpha, 0)
 	})); err != nil {
 		return err
 	}
@@ -111,9 +125,17 @@ func runVector[T realNumber](ctx context.Context, k compute.KernelContext, name 
 	if err := d.loadModuleLocked(&d.vectorModule, portableVector); err != nil {
 		return err
 	}
+	var queue uintptr
+	if native := k.NativeStream(); native != nil {
+		s, ok := native.(*nativeStream)
+		if !ok || s.dev != d {
+			return backend.ErrUnsupportedCapability
+		}
+		queue = s.handle
+	}
 	size := view.DTypeOf[T]().Size()
 	return d.api.launch(d.handle, d.vectorModule.handle, name, launchArgs{
-		n: y.Len(), ys: y.Stride(), xs: x.Stride(),
+		stream: queue, n: y.Len(), ys: y.Stride(), xs: x.Stride(),
 		y: yb.ptr + uint64(y.Offset()*size), x: xb.ptr + uint64(x.Offset()*size),
 		alpha: float64(alpha), f32: size == 4,
 	})

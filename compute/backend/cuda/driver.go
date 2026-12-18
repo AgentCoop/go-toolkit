@@ -29,6 +29,7 @@ type gpuInfo struct {
 const driverName = "nvidia"
 
 type launchArgs struct {
+	stream    uintptr
 	n, ys, xs int
 	y, x      uint64
 	alpha     float64
@@ -44,4 +45,18 @@ type DriverError struct {
 
 func (e *DriverError) Error() string {
 	return fmt.Sprintf("compute/backend/cuda: %s: %s (%d)", e.Operation, e.Name, e.Code)
+}
+
+// streamDriver is optional at the private driver seam; synchronous-only
+// test drivers and platforms need not implement native queue operations.
+type streamDriver interface {
+	syncContext(ctx uintptr) error
+	createStream(ctx uintptr) (uintptr, error)
+	syncStream(ctx, stream uintptr) error
+	destroyStream(ctx, stream uintptr) error
+	recordEvent(ctx, stream uintptr) (uintptr, error)
+	queryEvent(ctx, event uintptr) (bool, error)
+	syncEvent(ctx, event uintptr) error
+	destroyEvent(ctx, event uintptr) error
+	waitEvent(ctx, stream, event uintptr) error
 }

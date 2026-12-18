@@ -1,4 +1,4 @@
-// Package compute provides device ownership and synchronous execution of
+// Package compute provides device ownership and synchronous/asynchronous execution of
 // typed numerical kernels. It does not import concrete device providers.
 package compute
 
@@ -81,6 +81,8 @@ type Runtime struct {
 	ordered    []providerEntry
 	owned      map[*Device]struct{}
 	opened     []*Device
+	streams    map[*Stream]struct{}
+	events     map[*streamEvent]struct{}
 }
 
 // New creates a runtime and validates its configuration, registers typed kernels and freezes
@@ -105,6 +107,8 @@ func New(ctx context.Context, opts ...funcopt.Option[Options]) (*Runtime, error)
 		providers:  make(map[string]providerEntry, len(config.providers)),
 		ordered:    make([]providerEntry, 0, len(config.providers)),
 		owned:      make(map[*Device]struct{}),
+		streams:    make(map[*Stream]struct{}),
+		events:     make(map[*streamEvent]struct{}),
 	}
 	for _, p := range config.providers {
 		if isNil(p) {
@@ -276,7 +280,7 @@ func (r *Runtime) IsClosed() bool {
 }
 
 // Close rejects new work, waits for all admitted discovery/open/execution
-// calls, and closes all owned devices. It attempts every close even after
+// calls, drains streams, releases events, and closes all owned devices. It attempts every close even after
 // errors. Concurrent and repeated calls wait for and return the same result.
 //
 // Close intentionally has no deadline: it cannot release a handle still in
@@ -299,6 +303,27 @@ func (r *Runtime) Close() error {
 	r.active.Wait()
 
 	var errs []error
+	// No new streams/events can be published after the admission barrier.
+	r.mu.Lock()
+	streams := make([]*Stream, 0, len(r.streams))
+	for s := range r.streams {
+		streams = append(streams, s)
+	}
+	events := make([]*streamEvent, 0, len(r.events))
+	for e := range r.events {
+		events = append(events, e)
+	}
+	r.mu.Unlock()
+	for _, s := range streams {
+		if err := s.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	for _, e := range events {
+		if err := e.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	for i := len(r.opened) - 1; i >= 0; i-- {
 		d := r.opened[i]
 		if err := d.handle.Close(); err != nil {

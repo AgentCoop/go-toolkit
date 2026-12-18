@@ -1,4 +1,4 @@
-// Package cuda implements synchronous CUDA Driver API execution. It loads
+// Package cuda implements synchronous and stream-based CUDA Driver API execution. It loads
 // the installed NVIDIA driver at runtime and does not require the toolkit
 // or a GPU to compile the Go package.
 package cuda
@@ -126,6 +126,7 @@ type Device struct {
 	gpu                gpuInfo
 	portableOnly       bool
 	reductionWorkspace uint64
+	failedStaging      []*stagedTransfer
 	info               device.Info
 	closed             bool
 	closeErr           error
@@ -139,8 +140,29 @@ func (d *Device) Close() error {
 		return d.closeErr
 	}
 	d.closed = true
-	// Destroying the context releases all associated modules and allocations.
-	d.closeErr = d.api.destroy(d.handle)
+	// Destroying the context releases all associated modules and device
+	// allocations. For exceptional stream errors, attempt a context-wide
+	// drain before freeing host staging still potentially owned by DMA.
+	var stagingErr error
+	if len(d.failedStaging) != 0 {
+		if api, ok := d.api.(streamDriver); ok {
+			stagingErr = api.syncContext(d.handle)
+			if stagingErr == nil {
+				stagingErr = finishTransfers(d.failedStaging, false)
+				d.failedStaging = nil
+			}
+		}
+	}
+	destroyErr := d.api.destroy(d.handle)
+	if destroyErr == nil && len(d.failedStaging) != 0 {
+		// Only after successful destruction is the failed context no longer
+		// able to reference these host allocations.
+		for _, t := range d.failedStaging {
+			stagingErr = errors.Join(stagingErr, t.finishAfterContext())
+		}
+		d.failedStaging = nil
+	}
+	d.closeErr = errors.Join(stagingErr, destroyErr)
 	return d.closeErr
 }
 

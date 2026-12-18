@@ -120,6 +120,44 @@ done:
     ret;
 }
 
+.visible .entry scale_scalar_f32(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f32 alpha
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f32 %a, %b, %c;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f32 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 4;
+    add.u64 %rd8, %rd1, %rd7;
+    ld.global.f32 %a, [%rd3];
+    ld.global.f32 %b, [%rd8];
+    mul.rn.f32 %b, %b, %a;
+    st.global.f32 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
 .visible .entry axpy_f64(
     .param .u64 n, .param .u64 y, .param .s64 ys,
     .param .u64 x, .param .s64 xs, .param .f64 alpha
@@ -231,6 +269,44 @@ loop:
     mul.lo.s64 %rd9, %rd9, 8;
     add.u64 %rd10, %rd3, %rd9;
     ld.global.f64 %b, [%rd10];
+    st.global.f64 [%rd8], %b;
+    add.u64 %rd5, %rd5, %rd6;
+    bra loop;
+done:
+    ret;
+}
+
+.visible .entry scale_scalar_f64(
+    .param .u64 n, .param .u64 y, .param .s64 ys,
+    .param .u64 x, .param .s64 xs, .param .f64 alpha
+) {
+    .reg .pred %p;
+    .reg .b32 %r<5>;
+    .reg .b64 %rd<12>;
+    .reg .f64 %a, %b, %c;
+    ld.param.u64 %rd0, [n];
+    ld.param.u64 %rd1, [y];
+    ld.param.s64 %rd2, [ys];
+    ld.param.u64 %rd3, [x];
+    ld.param.s64 %rd4, [xs];
+    ld.param.f64 %a, [alpha];
+    mov.u32 %r0, %ctaid.x;
+    mov.u32 %r1, %ntid.x;
+    mov.u32 %r2, %tid.x;
+    mov.u32 %r3, %nctaid.x;
+    mad.lo.u32 %r4, %r0, %r1, %r2;
+    cvt.u64.u32 %rd5, %r4;
+    mul.lo.u32 %r4, %r3, %r1;
+    cvt.u64.u32 %rd6, %r4;
+loop:
+    setp.ge.u64 %p, %rd5, %rd0;
+    @%p bra done;
+    mul.lo.s64 %rd7, %rd5, %rd2;
+    mul.lo.s64 %rd7, %rd7, 8;
+    add.u64 %rd8, %rd1, %rd7;
+    ld.global.f64 %a, [%rd3];
+    ld.global.f64 %b, [%rd8];
+    mul.rn.f64 %b, %b, %a;
     st.global.f64 [%rd8], %b;
     add.u64 %rd5, %rd5, %rd6;
     bra loop;

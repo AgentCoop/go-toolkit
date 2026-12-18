@@ -1,6 +1,6 @@
 # Vector operations
 
-Typed, synchronous numerical vector operators. Definitions and validation live
+Typed synchronous and stream-based asynchronous numerical vector operators. Definitions and validation live
 here; portable-Cpu implementations live in compute/backend/cpu. No native
 libraries, implicit backend registration, data copies, device transfers,
 goroutines or fallback after an invoked kernel fails.
@@ -101,3 +101,13 @@ overflow/underflow. GPU reductions use a fixed tree, so rounding may differ
 from the serial CPU loop. Complex CUDA operations report ErrUnsupportedKernel;
 the CPU implementation continues to provide all 32 kernels.
 See ../../backend/cuda/README.md.
+
+
+## Asynchronous operations
+
+The same typed operation sets expose AXPYAsync, ScaleAsync, CopyAsync,
+DotAsync, DotConjAsync, Norm1Async, Norm2Async, NormInfAsync and
+ScaleByScalarAsync. The reduction output is a one-element view resident on
+the selected device; norm outputs are float64 even for FP32 inputs. Dedicated
+async tokens must be registered by stream-aware kernel providers. See
+[stream contracts](../../stream/README.md) for ordering and lifecycle.

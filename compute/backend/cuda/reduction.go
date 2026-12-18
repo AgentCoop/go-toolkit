@@ -42,6 +42,7 @@ const (
 )
 
 type reductionArgs struct {
+	stream    uintptr
 	n, xs, ys int
 	x, y, out uint64
 	scale     float64
@@ -80,7 +81,10 @@ func registerReductions[T realNumber](r *dispatch.Registry, key dispatch.Key, o 
 	if err := register(r, o.Norm2Op, key, norm(reduceNorm2)); err != nil {
 		return err
 	}
-	return register(r, o.NormInfOp, key, norm(reduceNormInf))
+	if err := register(r, o.NormInfOp, key, norm(reduceNormInf)); err != nil {
+		return err
+	}
+	return registerScalarReductions(r, o, key, suffix)
 }
 
 // runReduction borrows both inputs under the runtime lease and serializes

@@ -5,7 +5,9 @@ runtime ownership, synchronous execution, numerical descriptors, typed kernel
 registration/dispatch, borrowed typed host views and production vector
 operators are implemented. CUDA discovery, synchronous owned device buffers,
 explicit host transfers and portable PTX real vector operations and reductions (SM 5.0+) are implemented.
-Dense/sparse linear algebra, streams and other native accelerators are proposals.
+Ordered CPU and native CUDA streams, completion events, asynchronous transfers,
+vector operations and device-resident scalar reductions are implemented.
+Dense/sparse linear algebra and other native accelerators are proposals.
 Directories with only .gitkeep are reserved, not importable Go packages.
 CPU-only builds have no native dependency; CUDA dynamically loads the installed
 NVIDIA driver on supported systems. See [backend/README.md](backend/README.md),
@@ -37,11 +39,13 @@ compute/
     runtime.go              Provider composition and device ownership
     device.go               Opaque runtime-owned device identity
     execution.go            Synchronous kernel invocation and leases
+    stream.go               Runtime-owned asynchronous stream wrapper
+    event.go                Runtime-owned completion event wrapper
     device/                 Device kind, runtime-local identity, capabilities
     descriptor/             Scalar dtype, storage layout, operand metadata
     dispatch/               Typed operation identifiers and kernel registration
     memory/                 Optional allocator and provider buffer contracts
-    stream/                 Ordered execution queues and completion events
+    stream/                 Stream factory, queue, event and transfer contracts
     view/                   Borrowed typed host/device dense views and host sparse views
     backend/                Provider and opened-device contracts
         cpu/                Portable CPU provider and vector kernels
@@ -115,8 +119,8 @@ the same operator.
 A Runtime owns provider registration and opened device resource lifetimes.
 It also owns an independent frozen kernel registry.
 Multiple runtimes can coexist with different provider configurations.
-Execution is a lightweight immutable binding to one device and (later) one
-stream; Go context.Context is passed to individual calls separately.
+Execution is a lightweight immutable binding to one device and creates
+independent streams on that device; Go context.Context is passed to individual calls separately.
 
 ```go
 // Package compute/backend.
@@ -145,7 +149,9 @@ Runtime construction invokes those hooks on the builder registry before freezing
 and publishing it. Register hooks with compute.Options{}.WithKernels(provider).
 Additional CPU kernel providers (e.g. BLAS) can register
 kernels without introducing new devices. The runtime consumes an optional memory.Allocator capability for owned device
-storage and synchronous transfers. Future streams will similarly be optional.
+storage and transfers. Streams are optional via stream.Factory, implemented
+by both the CPU and CUDA devices. The runtime has no backend-specific queue or
+completion logic.
 
 Working bootstrap (imports: context, compute, compute/backend/cpu, compute/device):
 
@@ -182,7 +188,8 @@ callers for safe access to shared mutable operands. KernelContext is borrowed
 and must not escape the callback or close its backend handle.
 
 Runtime.Close stops admission, drains accepted discovery/open/execution
-calls, closes handles in reverse publication order, joins cleanup errors, and
+calls, drains streams and events, closes handles in reverse publication order,
+joins cleanup errors, and
 returns the same terminal result to concurrent/repeated callers. It cannot
 interrupt in-flight work. Do not call Close from an admitted callback or provider
 call on that runtime. Early per-device release is intentionally not implemented:
@@ -313,8 +320,8 @@ must never be exposed as a dereferenceable Go pointer or slice.
 - Allocations expose explicit Close for release (especially native resources).
   Reject use after release; repeated release is safe. For synchronous execution,
   callers must not concurrently close storage used by a kernel.
-- Future async execution must retain buffer ownership until completion, even
-  if the submitting call returns or its context is cancelled.
+- Asynchronous CUDA buffer release drains submitted native work before freeing
+  storage. CPU host views borrow Go slices; keep conflicting access ordered.
 - Transfers validate source/destination ownership, sizes, dtypes and layout.
   Device and dtype conversion are separate operations; copies are never implicit.
 - Sparse views separate integer index storage from values: CSR/CSC have
@@ -327,24 +334,20 @@ Phase two may add float32, complex128, complex64 and integer indices as
 operator-specific support. FreeSPICE should default to float64, with complex128
 for AC analysis, never implicit lower-precision conversion.
 
-### Synchronous first, asynchronous later
+### Synchronous and asynchronous execution
 
-Phase one is eager and synchronous: a successful return means all writes have
-completed and outputs can be read. Go cancellation is cooperative; operations
-may return an error after partial writes, so callers must not assume rollback.
+Execution.Run stays eager and synchronous. Execution.NewStream creates an
+ordered queue for asynchronous operations. Native CUDA streams and CPU
+software queues provide explicit markers and dependencies. Stream submission
+does not guarantee completion; contexts cancel admission or waiting, not
+accepted hardware work. Host reads and conflicting cross-stream accesses
+require synchronization. The async vector reduction results can stay in
+one-element device views, allowing iterative algorithms to compose primitives
+without a host scalar readback.
 
-When required, add stream.Queue and stream.Event contracts: ordered submission
-within a stream, explicit event dependencies across streams, completion Wait
-and Synchronize. Submission success is not completion success; completion
-errors propagate separately. Cancellation of a wait does not stop or free
-already-submitted hardware work. Queue/context affinity and OS-thread
-management, if required by native APIs, belongs in the backend.
-
-Do not force all devices into a GPU stream model or add a worker pool by
-default. CPU kernels may parallelize internally as appropriate, with explicit
-thread-budget/deterministic policies. Optional execution plans may later record
-a DAG, resolve kernels once, plan memory and schedule dependencies without
-requiring eager callers to build graphs.
+See [stream/README.md](stream/README.md) for APIs, lifetimes and benchmarks.
+Graph scheduling, kernel fusion, memory pooling and profiling remain future
+optimizations to justify with measurements.
 
 ### Resource-heavy operations
 

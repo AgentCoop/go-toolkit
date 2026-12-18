@@ -1,7 +1,7 @@
 // Package vector defines typed numerical vector operations independently of
 // the kernel implementations. All operands borrow an opened compute device;
 // operations validate semantics, resolve a registered kernel and run it
-// synchronously under an execution lease.
+// synchronously under an execution lease or asynchronously in a stream.
 package vector
 
 import (
@@ -18,38 +18,60 @@ type Number interface {
 }
 
 // Kernel signatures are shared by all compatible backend implementations.
+// Asynchronous operation tokens require kernels that honor KernelContext.NativeStream.
 type (
-	AXPYKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], T) error
-	ScaleKernel[T Number] func(context.Context, compute.KernelContext, view.Vector[T], T) error
-	CopyKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
-	DotKernel[T Number]   func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) (T, error)
-	NormKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T]) (float64, error)
+	AXPYKernel[T Number]          func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], T) error
+	ScaleKernel[T Number]         func(context.Context, compute.KernelContext, view.Vector[T], T) error
+	CopyKernel[T Number]          func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
+	DotKernel[T Number]           func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) (T, error)
+	NormKernel[T Number]          func(context.Context, compute.KernelContext, view.Vector[T]) (float64, error)
+	DotIntoKernel[T Number]       func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], view.Vector[T]) error
+	NormIntoKernel[T Number]      func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[float64]) error
+	ScaleByScalarKernel[T Number] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
 )
 
 // Operations contains a scalar type's stable, typed operation tokens. Copies
 // preserve token identity. Kernel providers obtain tokens from Float32,
 // Float64, Complex64 or Complex128 rather than defining them again.
 type Operations[T Number] struct {
-	AXPYOp    dispatch.Operation[AXPYKernel[T]]
-	ScaleOp   dispatch.Operation[ScaleKernel[T]]
-	CopyOp    dispatch.Operation[CopyKernel[T]]
-	DotOp     dispatch.Operation[DotKernel[T]]
-	DotConjOp dispatch.Operation[DotKernel[T]]
-	Norm1Op   dispatch.Operation[NormKernel[T]]
-	Norm2Op   dispatch.Operation[NormKernel[T]]
-	NormInfOp dispatch.Operation[NormKernel[T]]
+	AXPYOp               dispatch.Operation[AXPYKernel[T]]
+	AXPYAsyncOp          dispatch.Operation[AXPYKernel[T]]
+	ScaleOp              dispatch.Operation[ScaleKernel[T]]
+	ScaleAsyncOp         dispatch.Operation[ScaleKernel[T]]
+	CopyOp               dispatch.Operation[CopyKernel[T]]
+	CopyAsyncOp          dispatch.Operation[CopyKernel[T]]
+	DotOp                dispatch.Operation[DotKernel[T]]
+	DotConjOp            dispatch.Operation[DotKernel[T]]
+	Norm1Op              dispatch.Operation[NormKernel[T]]
+	Norm2Op              dispatch.Operation[NormKernel[T]]
+	NormInfOp            dispatch.Operation[NormKernel[T]]
+	DotAsyncOp           dispatch.Operation[DotIntoKernel[T]]
+	DotConjAsyncOp       dispatch.Operation[DotIntoKernel[T]]
+	Norm1AsyncOp         dispatch.Operation[NormIntoKernel[T]]
+	Norm2AsyncOp         dispatch.Operation[NormIntoKernel[T]]
+	NormInfAsyncOp       dispatch.Operation[NormIntoKernel[T]]
+	ScaleByScalarAsyncOp dispatch.Operation[ScaleByScalarKernel[T]]
 }
 
 func newOperations[T Number](suffix string) Operations[T] {
 	return Operations[T]{
-		AXPYOp:    dispatch.Define[AXPYKernel[T]]("vector.axpy." + suffix),
-		ScaleOp:   dispatch.Define[ScaleKernel[T]]("vector.scale." + suffix),
-		CopyOp:    dispatch.Define[CopyKernel[T]]("vector.copy." + suffix),
-		DotOp:     dispatch.Define[DotKernel[T]]("vector.dot." + suffix),
-		DotConjOp: dispatch.Define[DotKernel[T]]("vector.dotconj." + suffix),
-		Norm1Op:   dispatch.Define[NormKernel[T]]("vector.norm1." + suffix),
-		Norm2Op:   dispatch.Define[NormKernel[T]]("vector.norm2." + suffix),
-		NormInfOp: dispatch.Define[NormKernel[T]]("vector.norminf." + suffix),
+		AXPYOp:               dispatch.Define[AXPYKernel[T]]("vector.axpy." + suffix),
+		AXPYAsyncOp:          dispatch.Define[AXPYKernel[T]]("vector.axpy.async." + suffix),
+		ScaleOp:              dispatch.Define[ScaleKernel[T]]("vector.scale." + suffix),
+		ScaleAsyncOp:         dispatch.Define[ScaleKernel[T]]("vector.scale.async." + suffix),
+		CopyOp:               dispatch.Define[CopyKernel[T]]("vector.copy." + suffix),
+		CopyAsyncOp:          dispatch.Define[CopyKernel[T]]("vector.copy.async." + suffix),
+		DotOp:                dispatch.Define[DotKernel[T]]("vector.dot." + suffix),
+		DotConjOp:            dispatch.Define[DotKernel[T]]("vector.dotconj." + suffix),
+		Norm1Op:              dispatch.Define[NormKernel[T]]("vector.norm1." + suffix),
+		Norm2Op:              dispatch.Define[NormKernel[T]]("vector.norm2." + suffix),
+		NormInfOp:            dispatch.Define[NormKernel[T]]("vector.norminf." + suffix),
+		DotAsyncOp:           dispatch.Define[DotIntoKernel[T]]("vector.dot.async." + suffix),
+		DotConjAsyncOp:       dispatch.Define[DotIntoKernel[T]]("vector.dotconj.async." + suffix),
+		Norm1AsyncOp:         dispatch.Define[NormIntoKernel[T]]("vector.norm1.async." + suffix),
+		Norm2AsyncOp:         dispatch.Define[NormIntoKernel[T]]("vector.norm2.async." + suffix),
+		NormInfAsyncOp:       dispatch.Define[NormIntoKernel[T]]("vector.norminf.async." + suffix),
+		ScaleByScalarAsyncOp: dispatch.Define[ScaleByScalarKernel[T]]("vector.scale.scalar.async." + suffix),
 	}
 }
 
