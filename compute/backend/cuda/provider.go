@@ -1,0 +1,212 @@
+// Package cuda implements synchronous CUDA Driver API execution. It loads
+// the installed NVIDIA driver at runtime and does not require the toolkit
+// or a GPU to compile the Go package.
+package cuda
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+
+	"go-toolkit/compute/backend"
+	"go-toolkit/compute/device"
+	"go-toolkit/compute/memory"
+)
+
+// Provider discovers CUDA devices. Constructing it performs no native work.
+type Provider struct{ api driverAPI }
+
+func New() *Provider                { return &Provider{api: platformDriver()} }
+func (*Provider) Name() string      { return driverName }
+func (*Provider) Kind() device.Kind { return device.KindCUDA }
+
+func infoFor(ordinal int, g gpuInfo) device.Info {
+	info := device.Info{ID: device.ID{Kind: device.KindCUDA, Driver: driverName, Ordinal: ordinal}, Name: g.name, Vendor: "NVIDIA", CapacityBytes: g.capacity,
+		Features: []device.Feature{device.Feature(fmt.Sprintf("cuda.cc%d.%d", g.major, g.minor))}}
+	if g.major == 6 && g.minor == 1 {
+		info.Features = append(info.Features, sm61)
+	}
+	return info
+}
+func (p *Provider) driver() driverAPI {
+	if p.api != nil {
+		return p.api
+	}
+	return platformDriver()
+}
+func (p *Provider) Discover(ctx context.Context) ([]device.Info, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	a := p.driver()
+	if err := a.init(); err != nil {
+		return nil, fmt.Errorf("%w: %w", backend.ErrUnavailable, err)
+	}
+	n, err := a.count()
+	if err != nil {
+		return nil, err
+	}
+	if n < 0 {
+		return nil, fmt.Errorf("%w: negative device count", backend.ErrUnavailable)
+	}
+	result := make([]device.Info, 0, n)
+	for i := 0; i < n; i++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		g, err := a.info(i)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, infoFor(i, g))
+	}
+	return result, nil
+}
+func (p *Provider) Open(ctx context.Context, id device.ID) (backend.Device, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := id.Validate(); err != nil {
+		return nil, err
+	}
+	if id.Kind != device.KindCUDA || id.Driver != driverName {
+		return nil, fmt.Errorf("%w: %s", backend.ErrDeviceNotFound, id)
+	}
+	a := p.driver()
+	if err := a.init(); err != nil {
+		return nil, fmt.Errorf("%w: %w", backend.ErrUnavailable, err)
+	}
+	n, err := a.count()
+	if err != nil {
+		return nil, err
+	}
+	if id.Ordinal >= n {
+		return nil, fmt.Errorf("%w: %s", backend.ErrDeviceNotFound, id)
+	}
+	g, err := a.info(id.Ordinal)
+	if err != nil {
+		return nil, err
+	}
+	if err = ctx.Err(); err != nil {
+		return nil, err
+	}
+	handle, err := a.create(id.Ordinal)
+	if err != nil {
+		return nil, err
+	}
+	if err = ctx.Err(); err != nil {
+		return nil, errors.Join(err, a.destroy(handle))
+	}
+	return &Device{api: a, handle: handle, info: infoFor(id.Ordinal, g)}, nil
+}
+
+// Device owns a private CUDA context. Native calls are serialized under mu;
+// each call restores the previous OS-thread context before returning.
+type Device struct {
+	mu       sync.Mutex
+	api      driverAPI
+	handle   uintptr
+	module   uintptr
+	info     device.Info
+	closed   bool
+	closeErr error
+}
+
+func (d *Device) Info() device.Info { return d.info.Clone() }
+func (d *Device) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return d.closeErr
+	}
+	d.closed = true
+	// Destroying the context releases all associated modules and allocations.
+	d.closeErr = d.api.destroy(d.handle)
+	return d.closeErr
+}
+
+func (d *Device) Allocate(ctx context.Context, size int) (memory.Buffer, error) {
+	if err := memory.CheckRange(size, 0, 0); err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return nil, backend.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	b := &buffer{dev: d, size: size}
+	if size != 0 {
+		ptr, err := d.api.alloc(d.handle, size)
+		if err != nil {
+			return nil, err
+		}
+		b.ptr = ptr
+	}
+	return b, nil
+}
+
+type buffer struct {
+	dev      *Device
+	size     int
+	ptr      uint64
+	closed   bool
+	closeErr error
+}
+
+func (b *buffer) Size() int { return b.size }
+func (b *buffer) IsClosed() bool {
+	b.dev.mu.Lock()
+	defer b.dev.mu.Unlock()
+	return b.closed || b.dev.closed
+}
+func (b *buffer) Close() error {
+	d := b.dev
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if b.closed {
+		return b.closeErr
+	}
+	b.closed = true
+	if !d.closed && b.size != 0 {
+		b.closeErr = d.api.free(d.handle, b.ptr)
+	}
+	return b.closeErr
+}
+func (b *buffer) Read(ctx context.Context, offset int, dst []byte) error {
+	return b.transfer(ctx, offset, dst, false)
+}
+func (b *buffer) Write(ctx context.Context, offset int, src []byte) error {
+	return b.transfer(ctx, offset, src, true)
+}
+func (b *buffer) transfer(ctx context.Context, offset int, data []byte, write bool) error {
+	if err := memory.CheckRange(b.size, offset, len(data)); err != nil {
+		return err
+	}
+	d := b.dev
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed || b.closed {
+		return memory.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	if write {
+		return d.api.write(d.handle, b.ptr+uint64(offset), data)
+	}
+	return d.api.read(d.handle, b.ptr+uint64(offset), data)
+}
+
+var (
+	_ backend.Provider = (*Provider)(nil)
+	_ backend.Device   = (*Device)(nil)
+	_ memory.Allocator = (*Device)(nil)
+	_ memory.Buffer    = (*buffer)(nil)
+)

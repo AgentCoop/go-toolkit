@@ -1,0 +1,99 @@
+# Vector operations
+
+Typed, synchronous numerical vector operators. Definitions and validation live
+here; portable-Cpu implementations live in compute/backend/cpu. No native
+libraries, implicit backend registration, data copies, device transfers,
+goroutines or fallback after an invoked kernel fails.
+
+## Operation sets
+
+Float32(), Float64(), Complex64() and Complex128() return the stable typed
+operation sets for built-in floating/complex scalar types. Each set has
+public operation tokens (AXPYOp, ScaleOp, CopyOp, DotOp, DotConjOp, Norm1Op,
+Norm2Op, NormInfOp) for custom backend registration. Copying an operation
+set preserves token identity; providers must use these tokens rather than
+define duplicate names. Named Go scalar types and integers are not registered
+by the standard sets.
+
+| Operation | Contract |
+|---|---|
+| AXPY(ctx, exec, y, x, alpha) | y[i] += alpha*x[i] |
+| Scale(ctx, exec, x, alpha) | x[i] *= alpha |
+| Copy(ctx, exec, dst, src) | dst[i] = src[i] |
+| Dot(ctx, exec, x, y) | sum(x[i]*y[i]), no conjugation |
+| DotConj(ctx, exec, x, y) | sum(conj(x[i])*y[i]), identical to Dot for real data |
+| Norm1(ctx, exec, x) | sum(abs(x[i])) |
+| Norm2(ctx, exec, x) | sqrt(sum(abs(x[i])^2)) |
+| NormInf(ctx, exec, x) | max(abs(x[i])) |
+
+Convenience float64 functions: AXPY64, Scale64, Copy64, Dot64, Norm64 (L2).
+Dot returns the scalar type. All norms return float64, including for
+float32/complex64 inputs. Complex abs is Euclidean magnitude; Norm1 is
+not the BLAS complex ASUM convention of summing |real|+|imag|.
+
+## Usage
+
+```go
+rt, err := compute.New(ctx,
+    compute.Options{}.WithBackend(cpu.New()),
+    compute.Options{}.WithKernels(cpu.Kernels()),
+)
+// Handle err, then defer rt.Close().
+dev, err := rt.Open(ctx, device.ID{Kind: device.KindCPU, Driver: "go"})
+exec, err := rt.Execution(dev)
+x, err := view.NewVector(dev, []float64{1,2,3})
+y, err := view.NewVector(dev, []float64{10,20,30})
+err = vector.AXPY64(ctx, exec, y, x, 2)
+dot, err := vector.Dot64(ctx, exec, x, y) // 168
+```
+
+Check errors before using returned values. See the runnable example_test.go.
+All calls require a registered compatible kernel, including empty inputs;
+an empty supported reduction returns zero and an empty write is a no-op.
+The wrapper validates the exact live opened device of all views, equal
+lengths for binary operations, and aliasing before touching output.
+Internally overlapping output (e.g. zero stride with more than one element)
+is rejected. Exact aliasing is safe for AXPY/Copy; possible partial overlaps
+are conservatively rejected even if the underlying strided elements are
+actually disjoint. Read-only reductions accept shared and broadcast inputs.
+
+## Numerical behavior
+
+Portable kernels iterate in logical index order and exploit contiguous
+slices where appropriate; the same kernel supports arbitrary signed strides.
+No SIMD, multithreaded kernel or native BLAS integration is implied. Dot uses
+sequential accumulation in the input scalar type; it is not compensated and
+can overflow or lose precision when terms cancel. Norm2 uses a scaled
+sum-of-squares accumulator, with separate real/imaginary components for
+complex values, to avoid premature overflow/underflow from squaring. Norm1
+uses sequential float64 accumulation; NormInf uses magnitudes. All norms
+propagate NaN even if an infinity is present; otherwise infinity produces
+positive infinity. AXPY/Scale use ordinary Go floating-point arithmetic,
+including zero coefficients (no zero-times-Inf shortcut). Fixed logical
+evaluation order is deterministic for the portable implementation, not a
+promise of bitwise identity across hardware or compilers.
+
+The CPU implementation polls context cancellation between chunks of up to
+4096 elements. Completed chunks may remain changed when cancellation is
+observed. Failed reductions return their zero result and an error. On a
+kernel error or panic the wrapper never redispatches to try another kernel.
+Independent calls may overlap; operand mutation/alias races are the
+caller's responsibility.
+
+## Extension
+
+cpu.Kernels() is a separate backend.KernelProvider registered explicitly
+alongside cpu.New(). It registers eight operations for each of four scalar
+types, all with Driver "go", Strided layout, priority zero and deterministic
+eligibility. A provider may add compatible higher-priority implementations
+with shape, stride, dtype, device and capability predicates. Actual native
+kernels, integer operations, owned accelerator buffers, asynchronous execution
+and a user-facing deterministic execution policy are future work.
+
+## CUDA
+
+The NVIDIA CUDA backend registers the same typed operation tokens for AXPY,
+Scale and Copy with float32/float64 on SM 6.1 GPUs. It accepts owned device
+vector views, uses signed element strides and waits for GPU completion.
+Other CUDA operations report ErrUnsupportedKernel; the CPU implementation
+continues to provide all original 32 kernels. See ../../backend/cuda/README.md.

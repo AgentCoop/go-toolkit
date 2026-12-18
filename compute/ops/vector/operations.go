@@ -1,0 +1,73 @@
+// Package vector defines typed numerical vector operations independently of
+// the kernel implementations. All operands borrow an opened compute device;
+// operations validate semantics, resolve a registered kernel and run it
+// synchronously under an execution lease.
+package vector
+
+import (
+	"context"
+	"go-toolkit/compute"
+	"go-toolkit/compute/dispatch"
+	"go-toolkit/compute/view"
+)
+
+// Number is the set of built-in floating-point scalar types supported by the
+// standard operation sets. Named scalar types need distinct typed operators.
+type Number interface {
+	float32 | float64 | complex64 | complex128
+}
+
+// Kernel signatures are shared by all compatible backend implementations.
+type (
+	AXPYKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], T) error
+	ScaleKernel[T Number] func(context.Context, compute.KernelContext, view.Vector[T], T) error
+	CopyKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) error
+	DotKernel[T Number]   func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) (T, error)
+	NormKernel[T Number]  func(context.Context, compute.KernelContext, view.Vector[T]) (float64, error)
+)
+
+// Operations contains a scalar type's stable, typed operation tokens. Copies
+// preserve token identity. Kernel providers obtain tokens from Float32,
+// Float64, Complex64 or Complex128 rather than defining them again.
+type Operations[T Number] struct {
+	AXPYOp    dispatch.Operation[AXPYKernel[T]]
+	ScaleOp   dispatch.Operation[ScaleKernel[T]]
+	CopyOp    dispatch.Operation[CopyKernel[T]]
+	DotOp     dispatch.Operation[DotKernel[T]]
+	DotConjOp dispatch.Operation[DotKernel[T]]
+	Norm1Op   dispatch.Operation[NormKernel[T]]
+	Norm2Op   dispatch.Operation[NormKernel[T]]
+	NormInfOp dispatch.Operation[NormKernel[T]]
+}
+
+func newOperations[T Number](suffix string) Operations[T] {
+	return Operations[T]{
+		AXPYOp:    dispatch.Define[AXPYKernel[T]]("vector.axpy." + suffix),
+		ScaleOp:   dispatch.Define[ScaleKernel[T]]("vector.scale." + suffix),
+		CopyOp:    dispatch.Define[CopyKernel[T]]("vector.copy." + suffix),
+		DotOp:     dispatch.Define[DotKernel[T]]("vector.dot." + suffix),
+		DotConjOp: dispatch.Define[DotKernel[T]]("vector.dotconj." + suffix),
+		Norm1Op:   dispatch.Define[NormKernel[T]]("vector.norm1." + suffix),
+		Norm2Op:   dispatch.Define[NormKernel[T]]("vector.norm2." + suffix),
+		NormInfOp: dispatch.Define[NormKernel[T]]("vector.norminf." + suffix),
+	}
+}
+
+var (
+	f32  = newOperations[float32]("f32")
+	f64  = newOperations[float64]("f64")
+	c64  = newOperations[complex64]("c64")
+	c128 = newOperations[complex128]("c128")
+)
+
+// Float32 returns the standard float32 operation set.
+func Float32() Operations[float32] { return f32 }
+
+// Float64 returns the standard float64 operation set.
+func Float64() Operations[float64] { return f64 }
+
+// Complex64 returns the standard complex64 operation set.
+func Complex64() Operations[complex64] { return c64 }
+
+// Complex128 returns the standard complex128 operation set.
+func Complex128() Operations[complex128] { return c128 }

@@ -1,0 +1,225 @@
+//go:build linux && amd64 && cgo
+
+package cuda
+
+/*
+#cgo LDFLAGS: -ldl
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <stdlib.h>
+
+// Stable Linux x86-64 CUDA Driver ABI subset. No toolkit headers or static
+// CUDA linkage are needed for consumers. Device pointers are 64-bit values.
+typedef int result;
+typedef int device;
+typedef struct CUctx_st *context;
+typedef struct CUmod_st *module;
+typedef struct CUfunc_st *function;
+typedef struct CUstream_st *stream;
+typedef unsigned long long devptr;
+static void *lib;
+static result (*p_Init)(unsigned int);
+static result (*p_DeviceGetCount)(int*);
+static result (*p_DeviceGet)(device*,int);
+static result (*p_DeviceGetName)(char*,int,device);
+static result (*p_DeviceTotalMem)(size_t*,device);
+static result (*p_DeviceGetAttribute)(int*,int,device);
+static result (*p_CtxCreate)(context*,unsigned int,device);
+static result (*p_CtxDestroy)(context);
+static result (*p_CtxPush)(context);
+static result (*p_CtxPop)(context*);
+static result (*p_CtxSync)(void);
+static result (*p_MemAlloc)(devptr*,size_t);
+static result (*p_MemFree)(devptr);
+static result (*p_HtoD)(devptr,const void*,size_t);
+static result (*p_DtoH)(void*,devptr,size_t);
+static result (*p_ModuleLoad)(module*,const void*);
+static result (*p_ModuleGetFunction)(function*,module,const char*);
+static result (*p_Launch)(function,unsigned int,unsigned int,unsigned int,
+    unsigned int,unsigned int,unsigned int,unsigned int,stream,void**,void**);
+static result (*p_ErrorName)(result,const char**);
+
+#define LOAD(var,symbol) do { \
+    *(void **)(&p_##var) = dlsym(lib, symbol); \
+    if (!p_##var) { dlclose(lib); lib=NULL; return symbol; } \
+} while(0)
+static const char* load_driver(void) {
+    lib = dlopen("libcuda.so.1", RTLD_NOW|RTLD_LOCAL);
+    if (!lib) return dlerror();
+    LOAD(Init,"cuInit");
+    LOAD(DeviceGetCount,"cuDeviceGetCount");
+    LOAD(DeviceGet,"cuDeviceGet");
+    LOAD(DeviceGetName,"cuDeviceGetName");
+    LOAD(DeviceTotalMem,"cuDeviceTotalMem_v2");
+    LOAD(DeviceGetAttribute,"cuDeviceGetAttribute");
+    LOAD(CtxCreate,"cuCtxCreate_v2");
+    LOAD(CtxDestroy,"cuCtxDestroy_v2");
+    LOAD(CtxPush,"cuCtxPushCurrent_v2");
+    LOAD(CtxPop,"cuCtxPopCurrent_v2");
+    LOAD(CtxSync,"cuCtxSynchronize");
+    LOAD(MemAlloc,"cuMemAlloc_v2");
+    LOAD(MemFree,"cuMemFree_v2");
+    LOAD(HtoD,"cuMemcpyHtoD_v2");
+    LOAD(DtoH,"cuMemcpyDtoH_v2");
+    LOAD(ModuleLoad,"cuModuleLoadData");
+    LOAD(ModuleGetFunction,"cuModuleGetFunction");
+    LOAD(Launch,"cuLaunchKernel");
+    LOAD(ErrorName,"cuGetErrorName");
+    return NULL;
+}
+static result driver_init(void) { return p_Init(0); }
+static const char* error_name(result r) {
+    const char *name=NULL;
+    if (p_ErrorName(r,&name)!=0 || !name) return "CUDA_ERROR";
+    return name;
+}
+static result device_count(int *n) { return p_DeviceGetCount(n); }
+static result device_info(int ordinal,char *name,size_t *size,int *major,int *minor) {
+    device d; result r=p_DeviceGet(&d,ordinal); if(r) return r;
+    r=p_DeviceGetName(name,256,d); if(r) return r;
+    r=p_DeviceTotalMem(size,d); if(r) return r;
+    r=p_DeviceGetAttribute(major,75,d); if(r) return r;
+    return p_DeviceGetAttribute(minor,76,d);
+}
+static result context_create(int ordinal,uintptr_t *out) {
+    device d; context h,popped; result r=p_DeviceGet(&d,ordinal); if(r) return r;
+    r=p_CtxCreate(&h,0,d); if(r) return r;
+    r=p_CtxPop(&popped);
+    if(r) { p_CtxDestroy(h); return r; }
+    *out=(uintptr_t)h; return 0;
+}
+static result context_destroy(uintptr_t ctx) { return p_CtxDestroy((context)ctx); }
+// Every context-bound operation pushes and pops within one cgo call, so
+// Go goroutine migration cannot leave a context attached to another thread.
+static result finish(result r) {
+    context popped;
+    result pop = p_CtxPop(&popped);
+    return r ? r : pop;
+}
+static result alloc_buffer(uintptr_t ctx,size_t size,uint64_t *out) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    devptr ptr;
+    r=p_MemAlloc(&ptr,size);
+    if(!r) *out=(uint64_t)ptr;
+    return finish(r);
+}
+static result free_buffer(uintptr_t ctx,uint64_t ptr) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    return finish(p_MemFree(ptr));
+}
+static result write_buffer(uintptr_t ctx,uint64_t ptr,const void *src,size_t size) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    r=p_HtoD(ptr,src,size);
+    if(!r) r=p_CtxSync();
+    return finish(r);
+}
+static result read_buffer(uintptr_t ctx,uint64_t ptr,void *dst,size_t size) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    r=p_DtoH(dst,ptr,size);
+    if(!r) r=p_CtxSync();
+    return finish(r);
+}
+static result load_module(uintptr_t ctx,const void *image,uintptr_t *out) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    module m;
+    r=p_ModuleLoad(&m,image);
+    if(!r) *out=(uintptr_t)m;
+    return finish(r);
+}
+static result launch_vector(uintptr_t ctx, uintptr_t mod,const char *name,
+    int64_t n,uint64_t y,int64_t ys,uint64_t x,int64_t xs,double alpha,int f32) {
+    result r=p_CtxPush((context)ctx); if(r) return r;
+    function kernel;
+    r=p_ModuleGetFunction(&kernel,(module)mod,name);
+    if(r) return finish(r);
+    float alpha32=(float)alpha;
+    devptr yp=(devptr)y, xp=(devptr)x;
+    void *args[]={&n,&yp,&ys,&xp,&xs,f32?(void*)&alpha32:(void*)&alpha};
+    unsigned int threads=256;
+    int64_t blocks=1+(n-1)/threads;
+    if(blocks>65535) blocks=65535;
+    r=p_Launch(kernel,(unsigned int)blocks,1,1,threads,1,1,0,NULL,args,NULL);
+    if(!r) r=p_CtxSync();
+    return finish(r);
+}
+*/
+import "C"
+
+import (
+	"fmt"
+	"sync"
+	"unsafe"
+)
+
+type nativeDriver struct{}
+
+var initialize sync.Once
+var initializeErr error
+
+func platformDriver() driverAPI { return nativeDriver{} }
+func status(op string, n C.result) error {
+	if n == 0 {
+		return nil
+	}
+	return &DriverError{Operation: op, Code: int(n), Name: C.GoString(C.error_name(n))}
+}
+func (nativeDriver) init() error {
+	initialize.Do(func() {
+		if msg := C.load_driver(); msg != nil {
+			initializeErr = fmt.Errorf("loading NVIDIA libcuda.so.1: %s", C.GoString(msg))
+			return
+		}
+		initializeErr = status("cuInit", C.driver_init())
+	})
+	return initializeErr
+}
+func (nativeDriver) count() (int, error) {
+	var count C.int
+	err := status("cuDeviceGetCount", C.device_count(&count))
+	return int(count), err
+}
+func (nativeDriver) info(ordinal int) (gpuInfo, error) {
+	var name [256]C.char
+	var size C.size_t
+	var major, minor C.int
+	err := status("CUDA device information", C.device_info(C.int(ordinal), &name[0], &size, &major, &minor))
+	name[255] = 0
+	return gpuInfo{C.GoString(&name[0]), uint64(size), int(major), int(minor)}, err
+}
+func (nativeDriver) create(ordinal int) (uintptr, error) {
+	var h C.uintptr_t
+	err := status("cuCtxCreate", C.context_create(C.int(ordinal), &h))
+	return uintptr(h), err
+}
+func (nativeDriver) destroy(ctx uintptr) error {
+	return status("cuCtxDestroy", C.context_destroy(C.uintptr_t(ctx)))
+}
+func (nativeDriver) alloc(ctx uintptr, size int) (uint64, error) {
+	var ptr C.uint64_t
+	err := status("cuMemAlloc", C.alloc_buffer(C.uintptr_t(ctx), C.size_t(size), &ptr))
+	return uint64(ptr), err
+}
+func (nativeDriver) free(ctx uintptr, ptr uint64) error {
+	return status("cuMemFree", C.free_buffer(C.uintptr_t(ctx), C.uint64_t(ptr)))
+}
+func (nativeDriver) read(ctx uintptr, ptr uint64, dst []byte) error {
+	return status("cuMemcpyDtoH", C.read_buffer(C.uintptr_t(ctx), C.uint64_t(ptr), unsafe.Pointer(unsafe.SliceData(dst)), C.size_t(len(dst))))
+}
+func (nativeDriver) write(ctx uintptr, ptr uint64, src []byte) error {
+	return status("cuMemcpyHtoD", C.write_buffer(C.uintptr_t(ctx), C.uint64_t(ptr), unsafe.Pointer(unsafe.SliceData(src)), C.size_t(len(src))))
+}
+func (nativeDriver) module(ctx uintptr, image []byte) (uintptr, error) {
+	var mod C.uintptr_t
+	err := status("cuModuleLoadData", C.load_module(C.uintptr_t(ctx), unsafe.Pointer(unsafe.SliceData(image)), &mod))
+	return uintptr(mod), err
+}
+func (nativeDriver) launch(ctx, mod uintptr, name string, args launchArgs) error {
+	s := C.CString(name)
+	defer C.free(unsafe.Pointer(s))
+	var f32 C.int
+	if args.f32 {
+		f32 = 1
+	}
+	return status("cuLaunchKernel "+name, C.launch_vector(C.uintptr_t(ctx), C.uintptr_t(mod), s, C.int64_t(args.n), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.x), C.int64_t(args.xs), C.double(args.alpha), f32))
+}

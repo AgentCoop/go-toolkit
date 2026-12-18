@@ -29,6 +29,7 @@ snapshot of two sets. Set Acquire callbacks must not reenter the set.
 
 See [algo/README.md](algo/README.md) for the planned algorithm catalog and package organization. Reserved directories are not implemented packages.
 See [ds/matrix/README.md](ds/matrix/README.md) for the planned matrix storage formats.
+See [compute/README.md](compute/README.md) for the proposed hardware-independent execution backend.
 
 ## Public API design
 
