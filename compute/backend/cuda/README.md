@@ -115,7 +115,9 @@ access panics with ErrHostAccess.
 Use the [CUDA kernel source index](kernels/README.md) and
 [semantic catalog](../../docs/kernel-catalog.md) to locate entry points by
 contract rather than PTX module name. The generator test profile validates
-the native entry inventory against the machine-readable taxonomy.
+the native entry inventory against the machine-readable taxonomy and the
+numerical-domain source owners. BLAS levels, sparse, elementwise, reduction,
+indexing, convert, memory and random have separate source domains.
 
 ## Build and verification
 
@@ -284,8 +286,8 @@ single-thread reference implementations are not tuned for large inputs.
 Normalize and DotPair use one cooperative 256-thread block. These reference
 kernels prioritize numerical functionality, not maximum GPU throughput.
 
-The Level 3 sources under `kernels/sources/linear/`, `solve/`, and
-`aggregate/` are included in the numerical module and add 40 entry
+The Level 3 sources under `kernels/sources/blas/level3/` are included in
+the numerical module and add 40 entry
 points: the nine classical Level 3 routines and a triangular-diagonal
 validation kernel for each of FP32, FP64, complex64 and complex128.
 Complex operands remain resident in their interleaved representation.

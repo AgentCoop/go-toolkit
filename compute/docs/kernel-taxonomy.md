@@ -362,79 +362,64 @@ Batching is a property of a kernel, not a family.
 
 ## 6. Repository organization
 
-The current public APIs use scalar/vector/matrix/sparse-oriented namespaces,
-while backend implementation files group both semantic functions and PTX
-compatibility modules. Those are different classification axes. Preserve
-existing public compatibility during migration.
+The mathematical taxonomy is an independent metadata axis, not a mandatory
+filesystem organization. Numerical developers typically look for BLAS
+Level 1/2/3 operations, sparse linear algebra, LAPACK-style operations,
+elementwise transforms, reductions and other conventional domains. A BLAS
+DOT kernel is classified as aggregate.dot while its source owner is BLAS
+Level 1. TRSM is solve.triangular but its source owner is BLAS Level 3.
 
-Suggested target layout (new packages are a proposal, not current
-implementation):
+The CUDA [kernel directory](../backend/cuda/kernels/README.md) uses numerical
+domains for primary source ownership, with compiled modules kept separate:
 
 ```text
-compute/
-├── ops/
-│   ├── generation/       # constant, sequence, random
-│   ├── representation/   # move, indexed, convert, layout
-│   ├── elementwise/      # arithmetic, math, logic
-│   ├── aggregate/        # sum, dot, norms, extrema, scan, normalize
-│   ├── order_query/      # sort, search, selection
-│   ├── linear/           # matvec, matmat, rank_update, tensor
-│   ├── solve/            # triangular, factorization, equations
-│   ├── transform/
-│   ├── neighborhood/
-│   ├── geometry/
-│   ├── graph/
-│   ├── recurrence/
-│   ├── optimization/
-│   ├── symbolic/
-│   └── compound/         # add custom only as needed
-├── backend/
-│   ├── cpu/             # backend infrastructure + per-family Go files
-│   ├── cuda/            # backend infrastructure + per-family Go files
-│   │   └── kernels/
-│   │       ├── sources/ # semantic families (template/CUDA sources)
-│   │       ├── modules/ # compiled images grouped by ABI/compatibility
-│   │       └── ...      # unified Python generator and catalog
-│   └── rocm/
-├── view/               # representation metadata and borrow semantics
-├── dispatch/           # existing typed operation identity and selection
-└── docs/
-    ├── kernel-taxonomy.md
-    └── kernel-catalog.md
+compute/backend/cuda/kernels/
+├── sources/
+│   ├── blas/{level1,level2,level3}/
+│   ├── sparse/
+│   ├── elementwise/
+│   ├── reduction/
+│   ├── memory/
+│   ├── indexing/
+│   ├── convert/
+│   ├── random/
+│   ├── shared/
+│   ├── vector_module.py
+│   ├── reduction_module.py
+│   └── numerical.cu
+├── modules/
+├── catalog.json
+├── generate.py
+└── test_generate.py
 ```
 
-Prefer file-level categorization in the existing backend Go packages before
-introducing Go subpackages; moving implementations can otherwise introduce
-cycles or expose private driver/context types. Native modules may contain
-several families for compatibility, so module boundaries do not need to
-mirror semantic source directories. The CUDA [kernel directory](../backend/cuda/kernels/README.md)
-already implements this source/module separation for all six implemented families.
+Domain precedence for source ownership:
 
-Do not create empty packages solely to fill the taxonomy. Public
-`vector`, `scalar`, `linalg`, `sparse`, `reduction`, `random`
-and `convert` can initially remain convenience APIs delegating to canonical
-operations. A semantic catalog identity is independent of the existing
-typed dispatch tokens, which can legitimately differ by dtype, signature,
-or synchronous/asynchronous form. Keep those dispatch identifiers stable
-or explicitly migrate them; backend candidates implementing the same typed
-contract should reuse that token, not create another mathematical operation.
+1. Sparse-storage operations belong to sparse linear algebra.
+2. Dense BLAS routines and close extensions belong to the BLAS level of
+   their numerical contract; internal stages live with the routine.
+3. Dense factorization, eigensolvers and other LAPACK-style kernels will
+   belong to the corresponding numerical domain when implemented.
+4. Remaining operations belong to general elementwise, reduction, memory,
+   indexing, convert, random, or another domain as appropriate.
+
+Each distinct native symbol has one source owner; its mathematical
+classification is still mutually exclusive under the earlier rules.
+Different source domains may share infrastructure. Avoid empty directories
+for future domains such as spectral transforms, scan, sort, histogram,
+convolution, stencil, interpolation, tensor, graph and geometry.
+
+Existing public Go APIs use scalar/vector/matrix/sparse-oriented namespaces.
+Preserve typed dispatch identifiers and API compatibility. File-level
+categorization in the backend Go packages and public convenience aliases
+can evolve toward the same domain structure independently.
+
+Native modules may contain several mathematical patterns and numerical
+domains because their boundaries reflect ABI and driver compatibility.
 
 The [machine-readable taxonomy index](kernel-taxonomy.json) records the
-ordered family and leaf IDs.
-
-See the [current kernel catalog](kernel-catalog.md) for the actual
-operation and implementation inventory and a migration checklist. The
-[machine-readable CUDA catalog](../backend/cuda/kernels/catalog.json) is
-checked by the existing Python generator test profile to ensure all native
-PTX entry points are classified exactly once per module.
-
-## 7. Background
-
-The taxonomy is a project-specific design, inspired by computational and
-communication motifs, not a claim that existing standards already define a
-universal MECE list. Useful references:
-
-- [The Landscape of Parallel Computing Research: A View from Berkeley](https://www2.eecs.berkeley.edu/Pubs/TechRpts/2006/EECS-2006-183.html)
-  — parallel computational motifs and hardware performance considerations.
-- [Netlib BLAS Quick Reference Guide](https://netlib.org/lapack/lug/node145.html)
-  — vector and matrix operation contracts.
+ordered mathematical family and leaf IDs. The
+[current kernel catalog](kernel-catalog.md) describes the operation inventory
+and ownership; the [CUDA manifest](../backend/cuda/kernels/catalog.json) is
+validated by the Python generator test for exclusive mathematical
+classification per image and exclusive source ownership per unique symbol.

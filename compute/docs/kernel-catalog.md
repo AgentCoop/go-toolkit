@@ -102,56 +102,74 @@ finalization remain implementation stages. Their leaf reflects their
 observable transformation, while the parent operation is respectively a
 triangular solve, extrema reduction or norm.
 
+## Numerical domain ownership
+
+Mathematical pattern classification remains the metadata in the preceding
+tables. CUDA source files now use conventional numerical domains, with
+BLAS levels explicitly separated. Domain totals count physical PTX entries,
+including the two reduction variants.
+
+| Numerical domain | Native source directory | Entries | Distinct symbols |
+| --- | --- | ---: | ---: |
+| BLAS Level 1 | [blas/level1](../backend/cuda/kernels/sources/blas/level1/) | 38 | 27 |
+| BLAS Level 2 | [blas/level2](../backend/cuda/kernels/sources/blas/level2/) | 8 | 8 |
+| BLAS Level 3 | [blas/level3](../backend/cuda/kernels/sources/blas/level3/) | 42 | 42 |
+| Sparse linear algebra | [sparse](../backend/cuda/kernels/sources/sparse/) | 8 | 8 |
+| Elementwise | [elementwise](../backend/cuda/kernels/sources/elementwise/) | 22 | 22 |
+| General reduction | [reduction](../backend/cuda/kernels/sources/reduction/) | 18 | 10 |
+| Memory | [memory](../backend/cuda/kernels/sources/memory/) | 2 | 2 |
+| Indexing | [indexing](../backend/cuda/kernels/sources/indexing/) | 4 | 4 |
+| Convert | [convert](../backend/cuda/kernels/sources/convert/) | 2 | 2 |
+| Random | [random](../backend/cuda/kernels/sources/random/) | 4 | 4 |
+| **Total** | | **148** | **129** |
+
+The source owner includes implementation stages: norm finalization stays
+in Level 1; dense triangular validation belongs to Level 2 or Level 3.
+Signed extrema and general normalization belong to reduction. Fused
+DotPair is placed with Level 1 as a numerical extension, rather than a
+claim that it is a standard BLAS routine. SpMV and SpMM belong to sparse
+rather than the dense BLAS levels. The exact mapping is in
+[catalog.json](../backend/cuda/kernels/catalog.json) under source_owners.
+
 ## CPU and CUDA implementation crosswalk
 
-CUDA native source code now follows the implemented taxonomy families,
-while the Go registration and public package layouts remain unchanged.
+The host Go registration and public package layouts remain unchanged.
+The following index maps the mathematical pattern to existing host files
+and native numerical domains.
 
-| Family | Native CPU implementation | CUDA host registrations and native source directory |
-| --- | --- | --- |
-| generation | `cpu/extended.go` (fill), `cpu/numerical.go` (random) | `cuda/extended.go`, `cuda/numerical.go`; [generation](../backend/cuda/kernels/sources/generation/) |
-| representation | `cpu/vector.go`, `cpu/extended.go`, `cpu/numerical.go`; host sparse assembly in ops | `cuda/vector.go`, `cuda/extended.go`, `cuda/numerical.go`; [representation](../backend/cuda/kernels/sources/representation/) |
-| elementwise | `cpu/vector.go`, `cpu/extended.go`, `cpu/numerical.go`, `cpu/scalar_async.go`, SIMD files | `cuda/vector.go`, `cuda/extended.go`, `cuda/numerical.go`; [elementwise](../backend/cuda/kernels/sources/elementwise/) |
-| aggregate | `cpu/vector.go`, `cpu/extrema.go`, `cpu/extended.go`, `cpu/scalar_async.go`, `cpu/numerical.go` | `cuda/reduction.go`, `cuda/reduction_async.go`, `cuda/extrema.go`, `cuda/numerical.go`, triangular validation; [aggregate](../backend/cuda/kernels/sources/aggregate/) |
-| linear | `cpu/linalg.go`, `cpu/level3.go`, `cpu/sparse.go` | `cuda/linalg.go`, `cuda/level3.go`, `cuda/sparse.go`; [linear](../backend/cuda/kernels/sources/linear/) |
-| solve | `cpu/linalg.go`, `cpu/level3.go`, `cpu/numerical.go` | `cuda/triangular.go`, `cuda/level3.go`, `cuda/numerical.go`; [solve](../backend/cuda/kernels/sources/solve/) |
+| Pattern | CPU implementation | CUDA host registrations | Native source domains |
+| --- | --- | --- | --- |
+| generation | cpu/extended.go, cpu/numerical.go | cuda/extended.go, cuda/numerical.go | memory, random |
+| representation | cpu/vector.go, cpu/extended.go, cpu/numerical.go | cuda/vector.go, cuda/extended.go, cuda/numerical.go | BLAS L1, convert, indexing, sparse |
+| elementwise | cpu/vector.go, cpu/extended.go, cpu/numerical.go, cpu/scalar_async.go, SIMD files | cuda/vector.go, cuda/extended.go, cuda/numerical.go | BLAS L1, elementwise |
+| aggregate | cpu/vector.go, cpu/extrema.go, cpu/extended.go, cpu/scalar_async.go, cpu/numerical.go | cuda/reduction.go, cuda/reduction_async.go, cuda/extrema.go, cuda/numerical.go, triangular validation | BLAS L1/L2/L3, reduction |
+| linear | cpu/linalg.go, cpu/level3.go, cpu/sparse.go | cuda/linalg.go, cuda/level3.go, cuda/sparse.go | BLAS L2/L3, sparse |
+| solve | cpu/linalg.go, cpu/level3.go, cpu/numerical.go | cuda/triangular.go, cuda/level3.go, cuda/numerical.go | BLAS L2/L3, sparse |
 
-Go file paths are relative to [compute/backend](../backend). The crosswalk
-excludes generic registration, dispatch, device and transfer infrastructure.
+Go paths are relative to [compute/backend](../backend). The crosswalk
+excludes registration, dispatch, device and transfer infrastructure.
 
-## Semantic sources versus module boundaries
+## Sources versus compatibility modules
 
-The CUDA [kernel directory](../backend/cuda/kernels/README.md) now
-separates semantic sources from compiled images. All source files belong
-to one of the six implemented families, except the shared ABI/device
-helpers and the thin composition units.
-
-The existing PTX compatibility modules remain intact: `vector.ptx` contains
-more than vector arithmetic, while `numerical.ptx` spans all six families.
-Each module resides under `kernels/modules/` and is regenerated by the
-unified Python generator.
+The CUDA [source index](../backend/cuda/kernels/README.md) separates
+numerical source domains, shared helpers, and thin composition units
+from compiled images. Existing PTX compatibility modules remain intact:
+vector.ptx contains more than vector arithmetic, while numerical.ptx
+spans several domains. Runtime loading and dispatch do not use source
+folders. The unified Python generator preserves module identities.
 
 ## Further refactoring
 
-The native source refactoring is complete. Possible subsequent steps,
-without public API or dispatch token churn:
+Possible subsequent steps without public API or dispatch token churn:
 
-1. Split CPU and CUDA Go registrations into semantic files (generation,
-   representation, elementwise, aggregate, linear, solve), preserving the
-   existing Go packages and private driver/workspace helpers.
-2. Add canonical public family packages or aliases incrementally, only
-   where there is an implemented operation. Keep current scalar/vector/
-   matrix conveniences as compatibility wrappers.
-3. Add machine-readable semantic metadata to logical dispatch/catalog
-   entries once the API is stable. A backend implementation should refer
-   to one operation identity rather than independently defining another
-   for every architecture.
-4. Introduce new families such as scan, sorting, FFT, stencil,
-   factorization and graph only when their actual operations are added.
-
-No runtime dispatch or module loading should depend on semantic folder
-names. A physical PTX module may contain multiple logical families because
-its purpose is compatibility, compilation and loading.
+1. Align CPU/CUDA host-side numerical Go files with numerical domains
+   where useful, preserving packages and private driver/workspace helpers.
+2. Introduce conventional domain-oriented public aliases or packages where
+   there is actual implementation. Preserve scalar/vector/matrix
+   conveniences and their typed tokens.
+3. Extend graph typed command metadata with mathematical pattern and
+   resource-access information independently of source directories.
+4. Add LAPACK, transform, stencil, scan and other domains when implemented.
 
 ## Maintaining the inventory
 
@@ -160,8 +178,9 @@ its purpose is compatibility, compilation and loading.
 - Choose one taxonomy leaf from [kernel-taxonomy.json](kernel-taxonomy.json);
   extend the textual taxonomy and JSON index together if needed.
 - Add native entry symbols to the CUDA JSON catalog under the matching
-  leaf for each image that contains them. Dtype or target specialization
-  is not a new primary family. Helpers must also have one leaf.
+  mathematical leaf for every image and record a unique owner source
+  path for each distinct symbol. Internal entry stages also need one leaf
+  and owner. Non-exporting helpers are listed separately.
 - Regenerate PTX through the existing Python generator, then run:
 
 ```sh

@@ -1,1 +1,0 @@
-"""CUDA kernel sources: representation."""

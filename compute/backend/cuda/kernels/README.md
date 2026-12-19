@@ -1,25 +1,33 @@
 # CUDA kernel sources and PTX images
 
-CUDA kernel source directories follow the [canonical semantic taxonomy](../../../docs/kernel-taxonomy.md).
-The [kernel catalog](../../../docs/kernel-catalog.md) describes the operation
-inventory, and [catalog.json](catalog.json) assigns every native entry point
-exactly one taxonomy leaf.
+Find kernels by their numerical domain, not by their PTX compatibility
+module or their mathematical dependency pattern. The
+[computational taxonomy](../../../docs/kernel-taxonomy.md) remains
+independent metadata. The [kernel catalog](../../../docs/kernel-catalog.md)
+and [catalog.json](catalog.json) link every native entry to a single source
+owner and one mathematical taxonomy leaf per physical image.
 
-## Layout
+## Source layout
 
 ```text
 kernels/
 ├── sources/
-│   ├── generation/       # constant fills and random distributions
-│   ├── representation/   # copy, swap, conversion, gather/scatter, diagonal
-│   ├── elementwise/      # arithmetic and mathematical functions
-│   ├── aggregate/        # reductions, normalization and validation
-│   ├── linear/           # dense/sparse products and rank updates
-│   ├── solve/            # dense/sparse triangular solves
-│   ├── shared/           # common ABI, iteration and triangular helpers
-│   ├── vector_module.py  # composition of portable vector ABI entries
-│   └── numerical.cu      # composition of CUDA C++ numerical entries
-├── modules/              # generated, embedded PTX; not handwritten
+│   ├── blas/
+│   │   ├── level1/      # vector updates, copy/swap, dot, norms
+│   │   ├── level2/      # GEMV, GER, TRSV and validation
+│   │   └── level3/      # GEMM, SYMM, HEMM, rank-k, TRMM, TRSM
+│   ├── sparse/          # CSR SpMV, SpMM, sparse solve, diagonal
+│   ├── elementwise/     # generic arithmetic and mathematical transforms
+│   ├── reduction/       # sum, ordered extrema, normalization
+│   ├── memory/          # constant fill / generic storage operations
+│   ├── indexing/        # gather and scatter
+│   ├── convert/         # precision conversion
+│   ├── random/          # seeded distributions
+│   ├── shared/          # cross-domain launch and PTX templates
+│   ├── vector_module.py
+│   ├── reduction_module.py
+│   └── numerical.cu
+├── modules/             # generated, embedded PTX; not handwritten
 │   ├── vector.ptx
 │   ├── reduction.ptx
 │   ├── reduction_warp.ptx
@@ -29,33 +37,65 @@ kernels/
 └── test_generate.py
 ```
 
-Only families with implemented kernels have directories. The two
-composition units select sources and preserve the native entry order;
-they do not own computational operations. Shared helpers do not export
-independent kernel entry points. In particular, triangular multiplication
-and solve share a Level 3 device implementation, but their entry points
-belong to `linear/` and `solve/` respectively; diagonal validation
-belongs to `aggregate/`.
+Only implemented domains have directories. Future kernels can introduce
+LAPACK-style dense factorizations/solvers, spectral transforms, scans,
+sorting, histograms, tensor algebra, stencil, convolution, interpolation,
+graph and geometry domains as needed.
 
-| Semantic family | Source files (under `sources/`) |
-| --- | --- |
-| generation | `generation/constant.py`, `generation/random.cuh` |
-| representation | `representation/move.py`, `representation/convert.cuh`, `representation/indexed.cuh`, `representation/diagonal.cuh` |
-| elementwise | `elementwise/arithmetic.py`, `elementwise/math.cuh` |
-| aggregate | `aggregate/reduction_ptx.py`, `aggregate/dotpair.cuh`, `aggregate/normalize.cuh`, `aggregate/validation.py`, `aggregate/level3_validation.cuh` |
-| linear | `linear/products.py`, `linear/level3.cuh` |
-| solve | `solve/triangular.py`, `solve/sparse_triangular.cuh`, `solve/level3.cuh` |
+## Domain ownership
+
+| Domain | Operations and stages | Sources under its directory | Native entries |
+| --- | --- | --- | ---: |
+| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, real norm stages, extensions including AXPBY, DOTPAIR and resident coefficients | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh` | 38 |
+| `blas/level2` | GEMV, GER, TRSV and triangular validation | `products.py`, `triangular.py`, `validation.py` | 8 |
+| `blas/level3` | GEMM, SYMM, HEMM, SYRK, SYR2K, HERK, HER2K, TRMM, TRSM and validation | `gemm.py`, `products.cuh`, `solve.cuh`, `validation.cuh` | 42 |
+| `sparse` | SpMV, SpMM, CSR diagonal, sparse triangular solve | `products.py`, `diagonal.cuh`, `triangular.cuh` | 8 |
+| `elementwise` | Add, Sub, Mul, Div, Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | `arithmetic.py`, `math.cuh` | 22 |
+| `reduction` | Sum, signed extrema and index merges, normalization | `sum.py`, `extrema.py`, `normalize.cuh` | 18 |
+| `memory` | Fill | `fill.py` | 2 |
+| `indexing` | Gather, Scatter | `gather_scatter.cuh` | 4 |
+| `convert` | FP32/FP64 conversion | `precision.cuh` | 2 |
+| `random` | Uniform, Normal | `distributions.cuh` | 4 |
+| **Total** | | | **148** |
+
+BLAS operations take ownership over more generic categories: DOT lives in
+Level 1 even though its pattern is aggregation, and TRSM belongs to Level 3
+even though its pattern is solving. Sparse operations belong to the sparse
+domain regardless of their dense counterparts' BLAS level. Triangular
+validation and norm finalization live next to their consuming operations.
+Extensions are grouped with related BLAS operations without claiming full
+standard BLAS coverage. General normalization and signed extrema remain
+outside BLAS; norm stages shared by several norms have one Level 1 owner.
+
+The cross-domain `shared/` templates provide launch ABI, strided iteration,
+dense output traversal and reduction transport. Level-specific helpers
+(e.g. complex coefficients and triangular multiplication/solve code) are
+inside their BLAS level. Helpers have no independent native entries.
+
+## Catalog
+
+Version 2 of `catalog.json` contains:
+
+- `modules`: the unchanged per-image mathematical pattern classification.
+- `source_owners`: one relative source path per distinct exported symbol
+  (paths are relative to `sources/`). The path determines its domain.
+- `support_sources`: non-owning ABI and execution templates.
+- `composition_sources`: thin image assembly units, which preserve the
+  original entry order and do not own entries.
+
+This makes pattern analysis available to graph scheduling and optimization
+without imposing that classification on the filesystem.
 
 ## Compatibility modules
 
 PTX module names describe compilation and compatibility boundaries, not
-semantic kernel categories. A single image can contain multiple families.
+numerical domains. A single image can contain multiple domains.
 
 | Embedded image (under `modules/`) | Composition | PTX target | Entry points |
 | --- | --- | --- | ---: |
 | `vector.ptx` | `sources/vector_module.py` | ISA 6.0 / SM 5.0 | 38 |
-| `reduction.ptx` | `sources/aggregate/reduction_ptx.py` | ISA 6.0 / SM 5.0 | 19 |
-| `reduction_warp.ptx` | Same reduction template, warp variant | ISA 7.0 / SM 6.0 | 19 |
+| `reduction.ptx` | `sources/reduction_module.py` | ISA 6.0 / SM 5.0 | 19 |
+| `reduction_warp.ptx` | Same composition, warp variant | ISA 7.0 / SM 6.0 | 19 |
 | `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 72 |
 
 The 148 entries include 19 equivalent symbols across the two reduction
@@ -65,7 +105,7 @@ launch ABI and compatibility requirements.
 
 ## Generation and testing
 
-Use the unified generator from the repository root:
+From the repository root:
 
 ```sh
 python3 compute/backend/cuda/kernels/generate.py --module vector --module reduction
@@ -79,16 +119,19 @@ generation; only the numerical module does.
 
 When adding a kernel:
 
-1. Choose its canonical taxonomy leaf and place its implementation in the
-   corresponding semantic family directory.
+1. Choose its primary numerical domain (BLAS level, sparse, general
+   element-wise, reduction, etc.). Add the implementation there and put
+   only genuinely shared helpers in the appropriate support directory.
 2. Compose it into a compatible module via the existing assembly entry
    point. Introduce a new module only if required by compatibility or
    loading constraints.
-3. Record every new native symbol in `catalog.json` under that leaf, for
-   each physical image containing it.
+3. Record the source owner and every emitted native symbol's mathematical
+   taxonomy leaf for each physical image.
 4. Regenerate PTX and run the generator and CUDA test profiles.
 
-The generator stages and validates all requested images before replacement.
-Tests check image reproducibility, compatibility guards, semantic source
-directory coverage and exclusive catalog coverage. Do not edit compiled
-PTX by hand. See the [backend README](../README.md) for runtime requirements.
+Tests verify compatibility guards, byte-identical portable regeneration,
+complete/exclusive taxonomy and source ownership, file inventory, and
+actual portable emitter provenance. Numerical modules are additionally
+verified by rebuilding with NVCC and running native CUDA tests. Do not edit
+compiled PTX by hand. See the [backend README](../README.md) for runtime
+requirements.

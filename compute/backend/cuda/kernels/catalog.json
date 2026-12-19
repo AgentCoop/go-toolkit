@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "taxonomy": "../../../docs/kernel-taxonomy.json",
   "modules": {
     "numerical.ptx": {
@@ -210,5 +210,198 @@
         "tri_solve_f64"
       ]
     }
-  }
+  },
+  "source_owners": {
+    "blas/level1/dot.py": [
+      "dot_f32",
+      "dot_f64"
+    ],
+    "blas/level1/dotpair.cuh": [
+      "dotpair_f32",
+      "dotpair_f64"
+    ],
+    "blas/level1/move.py": [
+      "copy_f32",
+      "copy_f64",
+      "swap_f32",
+      "swap_f64"
+    ],
+    "blas/level1/norms.py": [
+      "abs_max_f32",
+      "abs_max_f64",
+      "abs_sum_f32",
+      "abs_sum_f64",
+      "norm2_finalize",
+      "scaled_square_device_f32",
+      "scaled_square_device_f64",
+      "scaled_square_f32",
+      "scaled_square_f64"
+    ],
+    "blas/level1/updates.py": [
+      "axpby_f32",
+      "axpby_f64",
+      "axpy_f32",
+      "axpy_f64",
+      "axpy_scalar_f32",
+      "axpy_scalar_f64",
+      "scale_f32",
+      "scale_f64",
+      "scale_scalar_f32",
+      "scale_scalar_f64"
+    ],
+    "blas/level2/products.py": [
+      "gemv_f32",
+      "gemv_f64",
+      "ger_f32",
+      "ger_f64"
+    ],
+    "blas/level2/triangular.py": [
+      "tri_solve_f32",
+      "tri_solve_f64"
+    ],
+    "blas/level2/validation.py": [
+      "tri_check_f32",
+      "tri_check_f64"
+    ],
+    "blas/level3/gemm.py": [
+      "gemm_f32",
+      "gemm_f64"
+    ],
+    "blas/level3/products.cuh": [
+      "l3_gemm_c128",
+      "l3_gemm_c64",
+      "l3_gemm_f32",
+      "l3_gemm_f64",
+      "l3_hemm_c128",
+      "l3_hemm_c64",
+      "l3_hemm_f32",
+      "l3_hemm_f64",
+      "l3_her2k_c128",
+      "l3_her2k_c64",
+      "l3_her2k_f32",
+      "l3_her2k_f64",
+      "l3_herk_c128",
+      "l3_herk_c64",
+      "l3_herk_f32",
+      "l3_herk_f64",
+      "l3_symm_c128",
+      "l3_symm_c64",
+      "l3_symm_f32",
+      "l3_symm_f64",
+      "l3_syr2k_c128",
+      "l3_syr2k_c64",
+      "l3_syr2k_f32",
+      "l3_syr2k_f64",
+      "l3_syrk_c128",
+      "l3_syrk_c64",
+      "l3_syrk_f32",
+      "l3_syrk_f64",
+      "l3_trmm_c128",
+      "l3_trmm_c64",
+      "l3_trmm_f32",
+      "l3_trmm_f64"
+    ],
+    "blas/level3/solve.cuh": [
+      "l3_trsm_c128",
+      "l3_trsm_c64",
+      "l3_trsm_f32",
+      "l3_trsm_f64"
+    ],
+    "blas/level3/validation.cuh": [
+      "l3_tri_check_c128",
+      "l3_tri_check_c64",
+      "l3_tri_check_f32",
+      "l3_tri_check_f64"
+    ],
+    "convert/precision.cuh": [
+      "convert_f32_f64",
+      "convert_f64_f32"
+    ],
+    "elementwise/arithmetic.py": [
+      "add_f32",
+      "add_f64",
+      "div_f32",
+      "div_f64",
+      "mul_f32",
+      "mul_f64",
+      "sub_f32",
+      "sub_f64"
+    ],
+    "elementwise/math.cuh": [
+      "abs_f32",
+      "abs_f64",
+      "clamp_f32",
+      "clamp_f64",
+      "exp_f32",
+      "exp_f64",
+      "log_f32",
+      "log_f64",
+      "pow_f32",
+      "pow_f64",
+      "reciprocal_f32",
+      "reciprocal_f64",
+      "sqrt_f32",
+      "sqrt_f64"
+    ],
+    "indexing/gather_scatter.cuh": [
+      "gather_f32",
+      "gather_f64",
+      "scatter_f32",
+      "scatter_f64"
+    ],
+    "memory/fill.py": [
+      "fill_f32",
+      "fill_f64"
+    ],
+    "random/distributions.cuh": [
+      "normal_f32",
+      "normal_f64",
+      "uniform_f32",
+      "uniform_f64"
+    ],
+    "reduction/extrema.py": [
+      "maximum_f32",
+      "maximum_f64",
+      "maximum_merge",
+      "minimum_f32",
+      "minimum_f64",
+      "minimum_merge"
+    ],
+    "reduction/normalize.cuh": [
+      "normalize_f32",
+      "normalize_f64"
+    ],
+    "reduction/sum.py": [
+      "sum_f32",
+      "sum_f64"
+    ],
+    "sparse/diagonal.cuh": [
+      "diagonal_f32",
+      "diagonal_f64"
+    ],
+    "sparse/products.py": [
+      "spmm_f32",
+      "spmm_f64",
+      "spmv_f32",
+      "spmv_f64"
+    ],
+    "sparse/triangular.cuh": [
+      "sparse_trsv_f32",
+      "sparse_trsv_f64"
+    ]
+  },
+  "support_sources": [
+    "blas/level2/abi.py",
+    "blas/level3/abi.cuh",
+    "blas/level3/triangular.cuh",
+    "shared/abi.cuh",
+    "shared/dense_product_template.py",
+    "shared/reduction_template.py",
+    "shared/vector_template.py"
+  ],
+  "composition_sources": [
+    "numerical.cu",
+    "reduction_module.py",
+    "vector_module.py"
+  ]
 }

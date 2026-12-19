@@ -6,8 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from sources import vector_module
-from sources.aggregate import reduction_ptx
+from sources import reduction_module, vector_module
 
 KERNEL_DIR = Path(__file__).resolve().parent
 SOURCE_DIR = KERNEL_DIR / "sources"
@@ -67,7 +66,7 @@ def generate(modules, nvcc, module_dir=MODULE_DIR):
         if "reduction" in modules:
             for name, warp in (("reduction.ptx", False), ("reduction_warp.ptx", True)):
                 path = staging / name
-                path.write_bytes(reduction_ptx.render(warp).encode("utf-8"))
+                path.write_bytes(reduction_module.render(warp).encode("utf-8"))
                 outputs.append(path)
         if "numerical" in modules:
             path = staging / "numerical.ptx"

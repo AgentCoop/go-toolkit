@@ -10,7 +10,9 @@ missing eligible kernel returns a dispatch error.
 The [computational kernel taxonomy](../docs/kernel-taxonomy.md) is the
 canonical semantic classification, separate from scalar/vector/matrix
 convenience APIs. The [current kernel catalog](../docs/kernel-catalog.md)
-maps these operations to primary families and backend implementations.
+maps these operations to mathematical patterns and conventional numerical
+source domains (BLAS Level 1/2/3, sparse, reductions, etc.). Public package
+names remain unchanged.
 
 ## Coverage
 

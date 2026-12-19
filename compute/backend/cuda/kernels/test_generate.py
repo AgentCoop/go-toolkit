@@ -86,12 +86,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(set(modules), actual_modules)
         self.assertEqual(actual_modules, set(generate.TARGETS))
 
-        # Only implemented semantic families have source directories.
-        implemented = {leaf.split(".")[0] for categories in modules.values()
-                       for leaf in categories}
-        family_dirs = {p.name for p in generate.SOURCE_DIR.iterdir()
-                       if p.is_dir() and not p.name.startswith("_")}
-        self.assertEqual(family_dirs, implemented | {"shared"})
+        self.assertEqual(catalog["version"], 2)
         self.assertFalse(list(directory.glob("*.ptx")))
         self.assertFalse(list(generate.SOURCE_DIR.rglob("*.ptx")))
 
@@ -113,6 +108,77 @@ class GeneratorTests(unittest.TestCase):
                         previous = symbol_categories.setdefault(symbol, leaf)
                         self.assertEqual(previous, leaf, f"inconsistent variant: {symbol}")
                 self.assertEqual(set(actual), set(classified))
+
+
+        owners = {}
+        owned_sources = set(catalog["source_owners"])
+        support = catalog["support_sources"]
+        composition = catalog["composition_sources"]
+        declared_sources = list(owned_sources) + support + composition
+        self.assertEqual(len(declared_sources), len(set(declared_sources)))
+        actual_sources = {
+            p.relative_to(generate.SOURCE_DIR).as_posix()
+            for p in generate.SOURCE_DIR.rglob("*")
+            if p.is_file() and p.suffix in (".py", ".cu", ".cuh")
+            and p.name != "__init__.py"
+            and "__pycache__" not in p.parts
+        }
+        self.assertEqual(set(declared_sources), actual_sources)
+
+        # Domains are a filesystem organization; the taxonomy above remains
+        # an independent mathematical classification.
+        implemented = set()
+        for source, symbols in catalog["source_owners"].items():
+            parts = Path(source).parts
+            self.assertGreaterEqual(len(parts), 2)
+            self.assertNotEqual(parts[0], "shared")
+            self.assertTrue(symbols, source)
+            domain = "/".join(parts[:2]) if parts[0] == "blas" else parts[0]
+            if parts[0] == "blas":
+                self.assertIn(parts[1], ("level1", "level2", "level3"))
+            implemented.add(domain)
+            for symbol in symbols:
+                self.assertNotIn(symbol, owners, f"duplicate owner: {symbol}")
+                owners[symbol] = source
+        self.assertEqual(set(symbol_categories), set(owners))
+        actual_domains = {
+            p.name for p in generate.SOURCE_DIR.iterdir()
+            if p.is_dir() and not p.name.startswith("_")
+            and p.name not in ("shared", "blas")
+        }
+        actual_domains.update(
+            f"blas/{p.name}" for p in (generate.SOURCE_DIR / "blas").iterdir()
+            if p.is_dir() and not p.name.startswith("_")
+        )
+        self.assertEqual(implemented, actual_domains)
+
+        # The composition units report actual emitter provenance. Check it
+        # independently for both portable and warp variants.
+        for module, entries in (
+            ("vector.ptx", generate.vector_module.source_entries()),
+            ("reduction.ptx", generate.reduction_module.source_entries()),
+            ("reduction_warp.ptx", generate.reduction_module.source_entries(True)),
+        ):
+            actual_owners = {}
+            for emitter, body in entries:
+                path = Path(emitter.__file__).resolve().relative_to(generate.SOURCE_DIR).as_posix()
+                for symbol in re.findall(r"(?m)^\s*(?:\.\w+\s+)*\.entry\s+([A-Za-z_$][\w$]*)", body):
+                    self.assertNotIn(symbol, actual_owners)
+                    actual_owners[symbol] = path
+            expected = {symbol: owners[symbol] for group in modules[module].values()
+                        for symbol in group}
+            self.assertEqual(actual_owners, expected, module)
+
+        # CUDA C++ owner headers are included directly in the thin numerical
+        # composition unit; support headers may not own independent entries.
+        includes = set(re.findall(r'^#include "([^"]+)"',
+                                  (generate.SOURCE_DIR / "numerical.cu").read_text(),
+                                  re.MULTILINE))
+        numerical = {symbol for group in modules["numerical.ptx"].values()
+                     for symbol in group}
+        self.assertEqual({owners[symbol] for symbol in numerical},
+                         {p for p in owned_sources if p.endswith(".cuh")})
+        self.assertTrue({owners[symbol] for symbol in numerical} <= includes)
 
 
 if __name__ == "__main__":

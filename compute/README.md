@@ -12,6 +12,8 @@ another device.
 - [Architecture](#architecture)
 - [Computational kernel taxonomy](docs/kernel-taxonomy.md)
 - [Current kernel catalog](docs/kernel-catalog.md)
+- [CUDA kernel source domains](backend/cuda/kernels/README.md)
+- [Dynamic computation graphs](graph/README.md) · [Architecture](docs/dynamic-computation-graphs.md)
 - [Synchronous execution](#synchronous-execution)
 - [Asynchronous execution](#asynchronous-execution)
 - [Backend capabilities](#backend-capabilities)
@@ -42,6 +44,7 @@ buffers. The solver explicitly chooses where its working data lives.
 | [ops/convert](ops/convert) | Explicit same-device precision conversion. |
 | [ops/random](ops/random) | Explicit-seed uniform and standard normal fills. |
 | [plan](plan) | Reusable host-side stream submission sequences. |
+| [graph](graph) | Immutable computation DAGs with memory-hazard inference and bounded single-device multi-stream execution. |
 | [ops/transfer](ops/transfer) | Explicit upload and download between host and device storage. |
 | [descriptor](descriptor) | Type, layout and operation metadata. |
 | [dispatch](dispatch) | Typed operation tokens and kernel selection. |

@@ -22,6 +22,8 @@ type CSRMatrix[T vector.Number] interface {
 	Rows() int
 	Cols() int
 	ValuesView() view.Vector[T]
+	// Regions returns values, offsets and indices in that order. Structural arrays are read-only.
+	Regions() []view.Region
 	HostRow(row int) (start, end int)
 	HostColumn(entry int) int
 	DeviceStructure() (view.Vector[int32], view.Vector[int32], bool)
@@ -45,6 +47,7 @@ func Host[T vector.Number, I view.Index](a view.CSR[T, I]) (HostCSR[T, I], error
 }
 func (HostCSR[T, I]) csrMatrix()                   {}
 func (a HostCSR[T, I]) ValuesView() view.Vector[T] { return a.values }
+func (a HostCSR[T, I]) Regions() []view.Region     { return a.a.Regions() }
 func (a HostCSR[T, I]) HostRow(row int) (int, int) {
 	return int(a.a.Offsets()[row]), int(a.a.Offsets()[row+1])
 }
@@ -69,8 +72,14 @@ func (a *DeviceCSR[T]) Rows() int                         { return a.desc.Shape[
 func (a *DeviceCSR[T]) Cols() int                         { return a.desc.Shape[1] }
 func (a *DeviceCSR[T]) Descriptor() descriptor.Descriptor { return a.desc.Clone() }
 func (a *DeviceCSR[T]) ValuesView() view.Vector[T]        { return a.values }
-func (a *DeviceCSR[T]) HostRow(int) (int, int)            { panic(view.ErrHostAccess) }
-func (a *DeviceCSR[T]) HostColumn(int) int                { panic(view.ErrHostAccess) }
+func (a *DeviceCSR[T]) Regions() []view.Region {
+	if a == nil {
+		return nil
+	}
+	return []view.Region{a.values.Region(), a.offsets.Region(), a.indices.Region()}
+}
+func (a *DeviceCSR[T]) HostRow(int) (int, int) { panic(view.ErrHostAccess) }
+func (a *DeviceCSR[T]) HostColumn(int) int     { panic(view.ErrHostAccess) }
 
 // DeviceStructure borrows read-only structural arrays for trusted kernels.
 func (a *DeviceCSR[T]) DeviceStructure() (view.Vector[int32], view.Vector[int32], bool) {

@@ -1,20 +1,20 @@
 // Reference numerical kernels. Generated PTX is embedded, with no toolkit
 // required at runtime. All entries use the existing vector launch ABI.
-// Compilation unit only: semantic implementations live in their family directories.
+// Compilation unit only: implementations live in their numerical domain directories.
 #include "shared/abi.cuh"
 #include "elementwise/math.cuh"
-#include "representation/convert.cuh"
-#include "generation/random.cuh"
-#include "representation/indexed.cuh"
-#include "aggregate/dotpair.cuh"
-#include "aggregate/normalize.cuh"
-#include "representation/diagonal.cuh"
-#include "solve/sparse_triangular.cuh"
-#include "shared/level3_abi.cuh"
-#include "shared/level3_triangular.cuh"
-#include "linear/level3.cuh"
-#include "aggregate/level3_validation.cuh"
-#include "solve/level3.cuh"
+#include "convert/precision.cuh"
+#include "random/distributions.cuh"
+#include "indexing/gather_scatter.cuh"
+#include "blas/level1/dotpair.cuh"
+#include "reduction/normalize.cuh"
+#include "sparse/diagonal.cuh"
+#include "sparse/triangular.cuh"
+#include "blas/level3/abi.cuh"
+#include "blas/level3/triangular.cuh"
+#include "blas/level3/products.cuh"
+#include "blas/level3/validation.cuh"
+#include "blas/level3/solve.cuh"
 
 #define L3_ENTRIES(T,S) \
  L3_LINEAR_ENTRIES(T,S) \

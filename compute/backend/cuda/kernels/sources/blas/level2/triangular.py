@@ -1,6 +1,6 @@
 """Portable triangular solve, one sequential lane per right-hand side."""
 
-from sources.shared.triangular_abi import params as entry_params
+from sources.blas.level2.abi import params as entry_params
 
 
 def render(dtype, size):
