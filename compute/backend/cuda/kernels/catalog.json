@@ -5,7 +5,29 @@
     "numerical.ptx": {
       "aggregate.dot": [
         "dotpair_f32",
-        "dotpair_f64"
+        "dotpair_f64",
+        "l1_dot_c128",
+        "l1_dot_c64",
+        "l1_dsdot_f32",
+        "l1_sdsdot_f32"
+      ],
+      "aggregate.extrema": [
+        "l1_iamax_c128",
+        "l1_iamax_c64",
+        "l1_iamax_f32",
+        "l1_iamax_f64"
+      ],
+      "aggregate.norm": [
+        "l1_asum_c128",
+        "l1_asum_c64",
+        "l1_asum_f32",
+        "l1_asum_f64",
+        "l1_norm1_c128",
+        "l1_norm1_c64",
+        "l1_norm2_c128",
+        "l1_norm2_c64",
+        "l1_norminf_c128",
+        "l1_norminf_c64"
       ],
       "aggregate.normalize": [
         "normalize_f32",
@@ -16,6 +38,18 @@
         "l3_tri_check_c64",
         "l3_tri_check_f32",
         "l3_tri_check_f64"
+      ],
+      "elementwise.arithmetic": [
+        "l1_axpy_c128",
+        "l1_axpy_c64",
+        "l1_rotate_c128",
+        "l1_rotate_c64",
+        "l1_rotate_f32",
+        "l1_rotate_f64",
+        "l1_scale_c128",
+        "l1_scale_c64",
+        "l1_scale_real_c128",
+        "l1_scale_real_c64"
       ],
       "elementwise.math": [
         "abs_f32",
@@ -57,7 +91,21 @@
         "l3_trmm_f32",
         "l3_trmm_f64"
       ],
+      "linear.matvec": [
+        "l2_matvec_c128",
+        "l2_matvec_c64",
+        "l2_matvec_f32",
+        "l2_matvec_f64",
+        "l2_trmv_c128",
+        "l2_trmv_c64",
+        "l2_trmv_f32",
+        "l2_trmv_f64"
+      ],
       "linear.rank_update": [
+        "l2_rank_c128",
+        "l2_rank_c64",
+        "l2_rank_f32",
+        "l2_rank_f64",
         "l3_her2k_c128",
         "l3_her2k_c64",
         "l3_her2k_f32",
@@ -87,7 +135,17 @@
         "scatter_f32",
         "scatter_f64"
       ],
+      "representation.move": [
+        "l1_copy_c128",
+        "l1_copy_c64",
+        "l1_swap_c128",
+        "l1_swap_c64"
+      ],
       "solve.triangular": [
+        "l2_trsv_c128",
+        "l2_trsv_c64",
+        "l2_trsv_f32",
+        "l2_trsv_f64",
         "l3_trsm_c128",
         "l3_trsm_c64",
         "l3_trsm_f32",
@@ -212,6 +270,40 @@
     }
   },
   "source_owners": {
+    "blas/level1/complete.cuh": [
+      "l1_asum_c128",
+      "l1_asum_c64",
+      "l1_asum_f32",
+      "l1_asum_f64",
+      "l1_axpy_c128",
+      "l1_axpy_c64",
+      "l1_copy_c128",
+      "l1_copy_c64",
+      "l1_dot_c128",
+      "l1_dot_c64",
+      "l1_dsdot_f32",
+      "l1_iamax_c128",
+      "l1_iamax_c64",
+      "l1_iamax_f32",
+      "l1_iamax_f64",
+      "l1_norm1_c128",
+      "l1_norm1_c64",
+      "l1_norm2_c128",
+      "l1_norm2_c64",
+      "l1_norminf_c128",
+      "l1_norminf_c64",
+      "l1_rotate_c128",
+      "l1_rotate_c64",
+      "l1_rotate_f32",
+      "l1_rotate_f64",
+      "l1_scale_c128",
+      "l1_scale_c64",
+      "l1_scale_real_c128",
+      "l1_scale_real_c64",
+      "l1_sdsdot_f32",
+      "l1_swap_c128",
+      "l1_swap_c64"
+    ],
     "blas/level1/dot.py": [
       "dot_f32",
       "dot_f64"
@@ -254,6 +346,24 @@
       "gemv_f64",
       "ger_f32",
       "ger_f64"
+    ],
+    "blas/level2/structured.cuh": [
+      "l2_matvec_c128",
+      "l2_matvec_c64",
+      "l2_matvec_f32",
+      "l2_matvec_f64",
+      "l2_rank_c128",
+      "l2_rank_c64",
+      "l2_rank_f32",
+      "l2_rank_f64",
+      "l2_trmv_c128",
+      "l2_trmv_c64",
+      "l2_trmv_f32",
+      "l2_trmv_f64",
+      "l2_trsv_c128",
+      "l2_trsv_c64",
+      "l2_trsv_f32",
+      "l2_trsv_f64"
     ],
     "blas/level2/triangular.py": [
       "tri_solve_f32",
@@ -395,6 +505,7 @@
     "blas/level3/abi.cuh",
     "blas/level3/triangular.cuh",
     "shared/abi.cuh",
+    "shared/blas_abi.cuh",
     "shared/dense_product_template.py",
     "shared/reduction_template.py",
     "shared/vector_template.py"

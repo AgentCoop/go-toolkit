@@ -83,6 +83,9 @@ func registerLinalg[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 	if err := registerTriangular(r, o, key, workers); err != nil {
 		return err
 	}
+	if err := registerLevel2(r, o, key, workers); err != nil {
+		return err
+	}
 	return registerLevel3(r, o, key, workers)
 }
 

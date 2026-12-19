@@ -159,6 +159,6 @@ func (o Operations[T]) norm(ctx context.Context, exec *compute.Execution, op dis
 	return execute(ctx, exec, op, func(c context.Context, k compute.KernelContext, f NormKernel[T]) (float64, error) { return f(c, k, x) }, x)
 }
 
-func vectorOperand[T Number](v view.Vector[T]) dispatch.VectorOperand {
+func vectorOperand[T view.Scalar](v view.Vector[T]) dispatch.VectorOperand {
 	return dispatch.VectorOperand{DType: view.DTypeOf[T](), Length: v.Len(), Stride: v.Stride()}
 }

@@ -12,9 +12,9 @@ import (
 	"go-toolkit/compute/view"
 )
 
-// The Level 3 CUDA kernels use double-valued ABI coefficients with their
+// Extended BLAS CUDA kernels use double-valued ABI coefficients with their
 // imaginary parts encoded in the two otherwise-unused uint64 slots.
-func level3Coefficient[T vector.Number](v T) (float64, float64) {
+func blasCoefficient[T vector.Number](v T) (float64, float64) {
 	switch x := any(v).(type) {
 	case float32:
 		return float64(x), 0
@@ -25,7 +25,7 @@ func level3Coefficient[T vector.Number](v T) (float64, float64) {
 	case complex128:
 		return real(x), imag(x)
 	default:
-		panic("unsupported Level 3 dtype")
+		panic("unsupported BLAS dtype")
 	}
 }
 
@@ -55,8 +55,8 @@ func bindMatrix[T vector.Number](v view.Matrix[T], slot uint8) numericBinding {
 
 func level3Kernel[T vector.Number](name, suffix string) linalg.Level3Kernel[T] {
 	return func(ctx context.Context, k compute.KernelContext, c, a, b view.Matrix[T], alpha, beta T, p linalg.Level3Params) error {
-		ar, ai := level3Coefficient(alpha)
-		br, bi := level3Coefficient(beta)
+		ar, ai := blasCoefficient(alpha)
+		br, bi := blasCoefficient(beta)
 		args := launchArgs{
 			n: c.NumElements(), ys: c.RowStride(), cs: c.ColStride(), cols: c.Cols(),
 			xs: a.RowStride(), rs: a.ColStride(), inner: a.Cols(),
@@ -88,6 +88,9 @@ func level3Kernel[T vector.Number](name, suffix string) linalg.Level3Kernel[T] {
 }
 
 func registerLevel3[T vector.Number](r *dispatch.Registry, o linalg.Operations[T], suffix string) error {
+	if err := registerLevel2(r, o, suffix); err != nil {
+		return err
+	}
 	key := numericKey[T](descriptor.Strided)
 	for _, v := range []struct {
 		name      string

@@ -13,8 +13,8 @@ owner and one mathematical taxonomy leaf per physical image.
 kernels/
 ├── sources/
 │   ├── blas/
-│   │   ├── level1/      # vector updates, copy/swap, dot, norms
-│   │   ├── level2/      # GEMV, GER, TRSV and validation
+│   │   ├── level1/      # classical vector BLAS and reductions
+│   │   ├── level2/      # full, banded and packed matrix-vector BLAS
 │   │   └── level3/      # GEMM, SYMM, HEMM, rank-k, TRMM, TRSM
 │   ├── sparse/          # CSR SpMV, SpMM, sparse solve, diagonal
 │   ├── elementwise/     # generic arithmetic and mathematical transforms
@@ -46,8 +46,8 @@ graph and geometry domains as needed.
 
 | Domain | Operations and stages | Sources under its directory | Native entries |
 | --- | --- | --- | ---: |
-| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, real norm stages, extensions including AXPBY, DOTPAIR and resident coefficients | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh` | 38 |
-| `blas/level2` | GEMV, GER, TRSV and triangular validation | `products.py`, `triangular.py`, `validation.py` | 8 |
+| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, norms, IAMAX, rotations and mixed dot | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh`, `complete.cuh` | 70 |
+| `blas/level2` | Full, banded and packed Level 2 routines and validation | `products.py`, `triangular.py`, `validation.py`, `structured.cuh` | 24 |
 | `blas/level3` | GEMM, SYMM, HEMM, SYRK, SYR2K, HERK, HER2K, TRMM, TRSM and validation | `gemm.py`, `products.cuh`, `solve.cuh`, `validation.cuh` | 42 |
 | `sparse` | SpMV, SpMM, CSR diagonal, sparse triangular solve | `products.py`, `diagonal.cuh`, `triangular.cuh` | 8 |
 | `elementwise` | Add, Sub, Mul, Div, Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | `arithmetic.py`, `math.cuh` | 22 |
@@ -56,7 +56,7 @@ graph and geometry domains as needed.
 | `indexing` | Gather, Scatter | `gather_scatter.cuh` | 4 |
 | `convert` | FP32/FP64 conversion | `precision.cuh` | 2 |
 | `random` | Uniform, Normal | `distributions.cuh` | 4 |
-| **Total** | | | **148** |
+| **Total** | | | **196** |
 
 BLAS operations take ownership over more generic categories: DOT lives in
 Level 1 even though its pattern is aggregation, and TRSM belongs to Level 3
@@ -68,9 +68,7 @@ standard BLAS coverage. General normalization and signed extrema remain
 outside BLAS; norm stages shared by several norms have one Level 1 owner.
 
 The cross-domain `shared/` templates provide launch ABI, strided iteration,
-dense output traversal and reduction transport. Level-specific helpers
-(e.g. complex coefficients and triangular multiplication/solve code) are
-inside their BLAS level. Helpers have no independent native entries.
+dense output traversal and reduction transport. Shared complex arithmetic and extended BLAS launch ABI live in `shared/blas_abi.cuh`; level-specific triangular helpers remain within their levels. Helpers have no independent native entries.
 
 ## Catalog
 
@@ -96,12 +94,11 @@ numerical domains. A single image can contain multiple domains.
 | `vector.ptx` | `sources/vector_module.py` | ISA 6.0 / SM 5.0 | 38 |
 | `reduction.ptx` | `sources/reduction_module.py` | ISA 6.0 / SM 5.0 | 19 |
 | `reduction_warp.ptx` | Same composition, warp variant | ISA 7.0 / SM 6.0 | 19 |
-| `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 72 |
+| `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 120 |
 
-The 148 entries include 19 equivalent symbols across the two reduction
+The 196 entries include 19 equivalent symbols across the two reduction
 variants, as well as native implementation stages such as validation and
-merge kernels. All 129 distinct symbols retain their existing naming,
-launch ABI and compatibility requirements.
+merge kernels. There are 177 distinct symbols; previously supported symbols keep their launch ABI and compatibility requirements.
 
 ## Generation and testing
 

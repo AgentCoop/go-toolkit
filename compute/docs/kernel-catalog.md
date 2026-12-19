@@ -26,17 +26,17 @@ leaf is the canonical classification for discovering and organizing kernels.
 | `representation.convert` | `convert.Float32ToFloat64`, `Float64ToFloat32`, `Complex64ToComplex128`, `Complex128ToComplex64` | Explicit precision conversion; complex conversion CPU-only |
 | `representation.indexed` | `vector.Gather`, `vector.Scatter`, `sparse.Diagonal`, `sparse.UpdateValuesAt` | Explicit logical indices; checked gather/scatter are synchronous |
 | `representation.transfer` | `transfer.Upload`, `transfer.Download` and async forms | Transport adapter; no separate arithmetic PTX entry |
-| `elementwise.arithmetic` | `vector.Add/Sub/Mul/Div`, `AXPY`, `AXPBY`, `Scale`, `AXPYByScalarAsync`, `ScaleByScalarAsync`, `scalar.Add/Sub/Mul/Div`, `linalg.Scale` | Independent arithmetic updates, including resident coefficients |
+| `elementwise.arithmetic` | `vector.Add/Sub/Mul/Div`, `AXPY`, `AXPBY`, `Scale`, `AXPYByScalarAsync`, `ScaleByScalarAsync`, `scalar.Add/Sub/Mul/Div`, `linalg.Scale`, `vector.ROT/ROTM/ScaleReal` | Independent arithmetic updates, including resident coefficients |
 | `elementwise.math` | `elementwise.Abs/Sqrt/Exp/Log/Reciprocal/Pow/Clamp`, corresponding scalar methods | Named scalar math transforms over typed views |
 | `aggregate.sum` | `vector.Sum` | Sum reduction |
-| `aggregate.dot` | `vector.Dot`, `DotConj`, `reduction.DotPair`, `DotBatch` | Scalar, fused, or ordered batched reductions |
-| `aggregate.norm` | `vector.Norm1/Norm2/NormInf`, `reduction.Norm2Batch` | Norm reductions; complex Norm1 differs from classical complex ASUM |
-| `aggregate.extrema` | `vector.Min/Max/ArgMin/ArgMax` | Signed extrema, not absolute-index IAMAX |
+| `aggregate.dot` | `vector.Dot`, `DotConj`, `DSDOT`, `SDSDOT`, `reduction.DotPair`, `DotBatch` | Scalar, fused, or ordered batched reductions |
+| `aggregate.norm` | `vector.Norm1/Norm2/NormInf`, `ASUM`, `reduction.Norm2Batch` | Norm reductions; complex Norm1 differs from classical complex ASUM |
+| `aggregate.extrema` | `vector.Min/Max/ArgMin/ArgMax`, `IAMAX` | Signed extrema plus absolute-index IAMAX |
 | `aggregate.normalize` | `vector.Normalize` | Global norm and same-vector scaling |
-| `linear.matvec` | `linalg.GEMV`, `GEMVBatch`, `sparse.SpMV` | General dense and CSR matrix-vector products |
+| `linear.matvec` | `linalg.GEMV/GEMVEx/GEMVBatch`, `GBMV/SYMV/HEMV/SBMV/HBMV/SPMV/HPMV/TRMV/TBMV/TPMV`, `sparse.SpMV` | General dense and CSR matrix-vector products |
 | `linear.matmat` | `linalg.GEMM`, `GEMMEx`, `GEMMBatch`, `SYMM`, `HEMM`, `TRMM`, `sparse.SpMM` | General, structured and sparse matrix products |
-| `linear.rank_update` | `linalg.GER`, `SYRK`, `SYRKEx`, `SYR2K`, `HERK`, `HER2K` | Outer/rank-k updates; legacy SYRK updates the whole output |
-| `solve.triangular` | `linalg.TRSV`, `TRSM`, `TRSMEx`, `sparse.TRSV` | Triangular solves with checked non-unit diagonals |
+| `linear.rank_update` | `linalg.GER/GERC/SYR/HER/SYR2/HER2/SPR/HPR/SPR2/HPR2`, `SYRK`, `SYRKEx`, `SYR2K`, `HERK`, `HER2K` | Outer/rank-k updates; legacy SYRK updates the whole output |
+| `solve.triangular` | `linalg.TRSV/TRSVEx/TBSV/TPSV`, `TRSM`, `TRSMEx`, `sparse.TRSV` | Triangular solves with checked non-unit diagonals |
 | `aggregate.validation` | No standalone public operation | Backend helper for triangular diagonal checks; owner is `solve.triangular` |
 
 For each method, an available `Async` form has the same classification.
@@ -54,22 +54,22 @@ The per-backend type availability is documented in the
 
 ## Native CUDA entry point inventory
 
-The checked-in PTX images contain **148 module-local entry points**:
+The checked-in PTX images contain **196 module-local entry points**:
 
 | Primary family | vector.ptx | reduction.ptx | reduction_warp.ptx | numerical.ptx | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | generation | 2 | 0 | 0 | 4 | 6 |
-| representation | 4 | 0 | 0 | 8 | 12 |
-| elementwise | 18 | 0 | 0 | 14 | 32 |
-| aggregate | 2 | 19 | 19 | 8 | 48 |
-| linear | 10 | 0 | 0 | 32 | 42 |
-| solve | 2 | 0 | 0 | 6 | 8 |
-| **Total** | **38** | **19** | **19** | **72** | **148** |
+| representation | 4 | 0 | 0 | 12 | 16 |
+| elementwise | 18 | 0 | 0 | 24 | 42 |
+| aggregate | 2 | 19 | 19 | 26 | 66 |
+| linear | 10 | 0 | 0 | 44 | 54 |
+| solve | 2 | 0 | 0 | 10 | 12 |
+| **Total** | **38** | **19** | **19** | **120** | **196** |
 
 These are physical entry counts, not distinct public operations. In
 particular, the two reduction modules implement the same 19 symbols using
-different PTX targets and algorithms. There are 129 distinct symbol names
-across the four images (148 minus 19 duplicate variant symbols).
+different PTX targets and algorithms. There are 177 distinct symbol names
+across the four images (196 minus 19 duplicate variant symbols).
 
 The table below lists all native entry families, omitting dtype suffixes
 where an entry is instantiated for multiple types. The
@@ -81,21 +81,21 @@ Reduction portable and warp modules have the identical category assignments.
 | --- | --- | --- | --- |
 | generation.constant | fill | — | — |
 | generation.random | — | — | uniform, normal |
-| representation.move | copy, swap | — | — |
+| representation.move | copy, swap | — | l1_copy, l1_swap |
 | representation.convert | — | — | convert_f32_f64, convert_f64_f32 |
 | representation.indexed | — | — | gather, scatter, diagonal |
-| elementwise.arithmetic | add, sub, mul, div, axpy, axpby, axpy_scalar, scale, scale_scalar | — | — |
+| elementwise.arithmetic | add, sub, mul, div, axpy, axpby, axpy_scalar, scale, scale_scalar | — | l1_rotate, l1_axpy, l1_scale, l1_scale_real |
 | elementwise.math | — | — | abs, sqrt, exp, log, reciprocal, pow, clamp |
 | aggregate.sum | — | sum | — |
-| aggregate.dot | — | dot | dotpair |
-| aggregate.norm | — | abs_sum, abs_max, scaled_square, scaled_square_device, norm2_finalize | — |
-| aggregate.extrema | — | minimum, maximum, minimum_merge, maximum_merge | — |
+| aggregate.dot | — | dot | dotpair, l1_dot, l1_dsdot, l1_sdsdot |
+| aggregate.norm | — | abs_sum, abs_max, scaled_square, scaled_square_device, norm2_finalize | l1_asum, l1_norm1, l1_norm2, l1_norminf |
+| aggregate.extrema | — | minimum, maximum, minimum_merge, maximum_merge | l1_iamax |
 | aggregate.normalize | — | — | normalize |
 | aggregate.validation | tri_check | — | l3_tri_check |
-| linear.matvec | gemv, spmv | — | — |
+| linear.matvec | gemv, spmv | — | l2_matvec, l2_trmv |
 | linear.matmat | gemm, spmm | — | l3_gemm, l3_symm, l3_hemm, l3_trmm |
-| linear.rank_update | ger | — | l3_syrk, l3_syr2k, l3_herk, l3_her2k |
-| solve.triangular | tri_solve | — | sparse_trsv, l3_trsm |
+| linear.rank_update | ger | — | l3_syrk, l3_syr2k, l3_herk, l3_her2k, l2_rank |
+| solve.triangular | tri_solve | — | sparse_trsv, l3_trsm, l2_trsv |
 
 PTX entry points that only perform validation, reduction merges or norm
 finalization remain implementation stages. Their leaf reflects their
@@ -111,8 +111,8 @@ including the two reduction variants.
 
 | Numerical domain | Native source directory | Entries | Distinct symbols |
 | --- | --- | ---: | ---: |
-| BLAS Level 1 | [blas/level1](../backend/cuda/kernels/sources/blas/level1/) | 38 | 27 |
-| BLAS Level 2 | [blas/level2](../backend/cuda/kernels/sources/blas/level2/) | 8 | 8 |
+| BLAS Level 1 | [blas/level1](../backend/cuda/kernels/sources/blas/level1/) | 70 | 59 |
+| BLAS Level 2 | [blas/level2](../backend/cuda/kernels/sources/blas/level2/) | 24 | 24 |
 | BLAS Level 3 | [blas/level3](../backend/cuda/kernels/sources/blas/level3/) | 42 | 42 |
 | Sparse linear algebra | [sparse](../backend/cuda/kernels/sources/sparse/) | 8 | 8 |
 | Elementwise | [elementwise](../backend/cuda/kernels/sources/elementwise/) | 22 | 22 |
@@ -121,7 +121,7 @@ including the two reduction variants.
 | Indexing | [indexing](../backend/cuda/kernels/sources/indexing/) | 4 | 4 |
 | Convert | [convert](../backend/cuda/kernels/sources/convert/) | 2 | 2 |
 | Random | [random](../backend/cuda/kernels/sources/random/) | 4 | 4 |
-| **Total** | | **148** | **129** |
+| **Total** | | **196** | **177** |
 
 The source owner includes implementation stages: norm finalization stays
 in Level 1; dense triangular validation belongs to Level 2 or Level 3.
@@ -142,9 +142,9 @@ and native numerical domains.
 | generation | cpu/extended.go, cpu/numerical.go | cuda/extended.go, cuda/numerical.go | memory, random |
 | representation | cpu/vector.go, cpu/extended.go, cpu/numerical.go | cuda/vector.go, cuda/extended.go, cuda/numerical.go | BLAS L1, convert, indexing, sparse |
 | elementwise | cpu/vector.go, cpu/extended.go, cpu/numerical.go, cpu/scalar_async.go, SIMD files | cuda/vector.go, cuda/extended.go, cuda/numerical.go | BLAS L1, elementwise |
-| aggregate | cpu/vector.go, cpu/extrema.go, cpu/extended.go, cpu/scalar_async.go, cpu/numerical.go | cuda/reduction.go, cuda/reduction_async.go, cuda/extrema.go, cuda/numerical.go, triangular validation | BLAS L1/L2/L3, reduction |
-| linear | cpu/linalg.go, cpu/level3.go, cpu/sparse.go | cuda/linalg.go, cuda/level3.go, cuda/sparse.go | BLAS L2/L3, sparse |
-| solve | cpu/linalg.go, cpu/level3.go, cpu/numerical.go | cuda/triangular.go, cuda/level3.go, cuda/numerical.go | BLAS L2/L3, sparse |
+| aggregate | cpu/blas1.go, cpu/vector.go, cpu/extrema.go, cpu/extended.go, cpu/scalar_async.go, cpu/numerical.go | cuda/blas1.go, cuda/reduction.go, cuda/reduction_async.go, cuda/extrema.go, cuda/numerical.go, triangular validation | BLAS L1/L2/L3, reduction |
+| linear | cpu/linalg.go, cpu/level2.go, cpu/level3.go, cpu/sparse.go | cuda/linalg.go, cuda/level2.go, cuda/level3.go, cuda/sparse.go | BLAS L2/L3, sparse |
+| solve | cpu/linalg.go, cpu/level2.go, cpu/level3.go, cpu/numerical.go | cuda/triangular.go, cuda/level2.go, cuda/level3.go, cuda/numerical.go | BLAS L2/L3, sparse |
 
 Go paths are relative to [compute/backend](../backend). The crosswalk
 excludes registration, dispatch, device and transfer infrastructure.

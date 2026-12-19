@@ -187,7 +187,7 @@ static result launch_vector(uintptr_t ctx, uintptr_t fn,
     devptr yp=(devptr)y, xp=(devptr)x;
     devptr ap=(devptr)aux, op=(devptr)offsets, ip=(devptr)indices;
     // The driver consumes the parameter count in the entry's metadata.
-    // Legacy entries use the original 16 parameters; Level 3 adds flags.
+    // Legacy entries use the original 16 parameters; Extended BLAS entries add flags.
     void *args[]={&n,&yp,&ys,&xp,&xs,f32?(void*)&alpha32:(void*)&alpha,f32?(void*)&beta32:(void*)&beta,&ap,&cols,&rs,&cs,&inner,&br,&bc,&op,&ip,&flags};
     unsigned int threads=256;
     int64_t blocks=1+(n-1)/threads;

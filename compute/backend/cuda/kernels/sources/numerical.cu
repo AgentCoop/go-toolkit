@@ -10,7 +10,10 @@
 #include "reduction/normalize.cuh"
 #include "sparse/diagonal.cuh"
 #include "sparse/triangular.cuh"
+#include "shared/blas_abi.cuh"
 #include "blas/level3/abi.cuh"
+#include "blas/level1/complete.cuh"
+#include "blas/level2/structured.cuh"
 #include "blas/level3/triangular.cuh"
 #include "blas/level3/products.cuh"
 #include "blas/level3/validation.cuh"
@@ -22,11 +25,11 @@
  L3_SOLVE_ENTRIES(T,S)
 L3_ENTRIES(float,f32)
 L3_ENTRIES(double,f64)
-L3_ENTRIES(L3Complex<float>,c64)
-L3_ENTRIES(L3Complex<double>,c128)
+L3_ENTRIES(BLASComplex<float>,c64)
+L3_ENTRIES(BLASComplex<double>,c128)
 #undef L3_ENTRIES
 #undef L3_LINEAR_ENTRIES
 #undef L3_VALIDATION_ENTRIES
 #undef L3_SOLVE_ENTRIES
-#undef L3_ARGS
-#undef L3_PARAMS
+#undef BLAS_ARGS
+#undef BLAS_PARAMS

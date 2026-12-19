@@ -133,6 +133,9 @@ func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T
 	if err := registerExtended(r, o, key, workers); err != nil {
 		return err
 	}
+	if err := registerBLAS1(r, o, key, workers); err != nil {
+		return err
+	}
 	if simd {
 		return registerSIMD(r, o, key, workers)
 	}

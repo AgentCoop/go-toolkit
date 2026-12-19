@@ -71,3 +71,17 @@ func (v Vector[T]) Reverse() (Vector[T], error) {
 	}
 	return d.AsVector()
 }
+
+// AsColumnMatrix presents a vector as an n-by-1 matrix without copying,
+// including when its stride is negative or non-unit.
+func (v Vector[T]) AsColumnMatrix() (Matrix[T], error) {
+	if !v.Valid() {
+		return Matrix[T]{}, ErrInvalidView
+	}
+	d, err := descriptor.NewStrided(DTypeOf[T](), descriptor.Shape{v.Len(), 1}, []int{v.Stride(), 1})
+	if err != nil {
+		return Matrix[T]{}, err
+	}
+	h, err := v.rebind(v.Offset(), d)
+	return Matrix[T]{h}, err
+}

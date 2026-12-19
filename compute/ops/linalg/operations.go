@@ -17,6 +17,7 @@ type GERKernel[T vector.Number] func(context.Context, compute.KernelContext, vie
 
 type Operations[T vector.Number] struct {
 	Level3Operations[T]
+	Level2Operations[T]
 	TRSVOp, TRSVAsyncOp dispatch.Operation[TRSVKernel[T]]
 	TRSMOp, TRSMAsyncOp dispatch.Operation[TRSMKernel[T]]
 	GEMVOp, GEMVAsyncOp dispatch.Operation[GEMVKernel[T]]
@@ -27,6 +28,7 @@ type Operations[T vector.Number] struct {
 func define[T vector.Number](suffix string) Operations[T] {
 	return Operations[T]{
 		Level3Operations: defineLevel3[T](suffix),
+		Level2Operations: defineLevel2[T](suffix),
 		TRSVOp:           dispatch.Define[TRSVKernel[T]]("linalg.trsv." + suffix), TRSVAsyncOp: dispatch.Define[TRSVKernel[T]]("linalg.trsv.async." + suffix),
 		TRSMOp: dispatch.Define[TRSMKernel[T]]("linalg.trsm." + suffix), TRSMAsyncOp: dispatch.Define[TRSMKernel[T]]("linalg.trsm.async." + suffix),
 		GEMVOp: dispatch.Define[GEMVKernel[T]]("linalg.gemv." + suffix), GEMVAsyncOp: dispatch.Define[GEMVKernel[T]]("linalg.gemv.async." + suffix),
@@ -193,4 +195,12 @@ func (o Operations[T]) GERAsync(ctx context.Context, s *compute.Stream, a view.M
 		return err
 	}
 	return s.Submit(ctx, func(c context.Context, k compute.KernelContext) error { return f(c, k, a, x, y, alpha) })
+}
+
+// GERU is the BLAS name for the unconjugated rank-one update.
+func (o Operations[T]) GERU(ctx context.Context, e *compute.Execution, a view.Matrix[T], x, y view.Vector[T], alpha T) error {
+	return o.GER(ctx, e, a, x, y, alpha)
+}
+func (o Operations[T]) GERUAsync(ctx context.Context, s *compute.Stream, a view.Matrix[T], x, y view.Vector[T], alpha T) error {
+	return o.GERAsync(ctx, s, a, x, y, alpha)
 }

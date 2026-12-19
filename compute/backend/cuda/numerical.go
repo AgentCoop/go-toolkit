@@ -319,6 +319,11 @@ func registerSparseExtra[T realNumber](r *dispatch.Registry, o sparse.Operations
 }
 func registerNumeric(r *dispatch.Registry) error {
 	for _, fn := range []func() error{
+		func() error { return registerBLAS1(r, vector.Float32(), "f32") },
+		func() error { return registerBLAS1(r, vector.Float64(), "f64") },
+		func() error { return registerBLAS1(r, vector.Complex64(), "c64") },
+		func() error { return registerBLAS1(r, vector.Complex128(), "c128") },
+
 		func() error { return registerLevel3(r, linalg.Float32(), "f32") },
 		func() error { return registerLevel3(r, linalg.Float64(), "f64") },
 		func() error { return registerLevel3(r, linalg.Complex64(), "c64") },

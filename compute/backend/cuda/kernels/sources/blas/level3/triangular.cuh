@@ -1,9 +1,9 @@
 #pragma once
 
 template<class T,bool Solve>
-__device__ void l3Triangular(L3_PARAMS){
+__device__ void l3Triangular(BLAS_PARAMS){
     T* b=PTR(T,y);const T* a=PTR(T,x);
-    T al=L3Traits<T>::coefficient(alpha,__longlong_as_double((I)offsets));
+    T al=BLASTraits<T>::coefficient(alpha,__longlong_as_double((I)offsets));
     bool upper=flags&L3Upper,unit=flags&L3Unit,conj=flags&L3ConjA;
     if(Solve&&*PTR(const int,aux))return;
     I begin=(I)blockIdx.x*blockDim.x+threadIdx.x;

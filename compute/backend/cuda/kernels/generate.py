@@ -41,6 +41,11 @@ def compile_numerical(nvcc, source_dir, output):
         cwd=source_dir,
         check=True,
     )
+    # NVCC occasionally emits trailing blanks in inline PTX. Normalize
+    # generated text consistently rather than editing checked-in images.
+    output.write_text("\n".join(line.rstrip() for line in
+                               output.read_text(encoding="utf-8").splitlines())+"\n",
+                      encoding="utf-8")
 
 
 def validate(path):
