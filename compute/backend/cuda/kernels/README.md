@@ -16,9 +16,12 @@ kernels/
 │   │   ├── level1/      # classical vector BLAS and reductions
 │   │   ├── level2/      # full, banded and packed matrix-vector BLAS
 │   │   └── level3/      # GEMM, SYMM, HEMM, rank-k, TRMM, TRSM
+│   ├── lapack/          # dense factorizations, solvers, spectral problems
 │   ├── sparse/          # CSR SpMV, SpMM, sparse solve, diagonal
 │   ├── elementwise/     # generic arithmetic and mathematical transforms
-│   ├── reduction/       # sum, ordered extrema, normalization
+│   ├── reduction/       # statistics, counts, extrema, normalization
+│   ├── scan/            # inclusive/exclusive, segmented prefix scans
+│   ├── sorting/         # stable merge sort and argsort
 │   ├── memory/          # constant fill / generic storage operations
 │   ├── indexing/        # gather and scatter
 │   ├── convert/         # precision conversion
@@ -38,31 +41,36 @@ kernels/
 ```
 
 Only implemented domains have directories. Future kernels can introduce
-LAPACK-style dense factorizations/solvers, spectral transforms, scans,
-sorting, histograms, tensor algebra, stencil, convolution, interpolation,
+spectral transforms, histograms, tensor algebra, stencil, convolution, interpolation,
 graph and geometry domains as needed.
 
 ## Domain ownership
 
 | Domain | Operations and stages | Sources under its directory | Native entries |
 | --- | --- | --- | ---: |
-| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, norms, IAMAX, rotations and mixed dot | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh`, `complete.cuh` | 70 |
+| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, norms, IAMAX, rotations and mixed dot | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh`, `complete.cuh` | 72 |
 | `blas/level2` | Full, banded and packed Level 2 routines and validation | `products.py`, `triangular.py`, `validation.py`, `structured.cuh` | 24 |
 | `blas/level3` | GEMM, SYMM, HEMM, SYRK, SYR2K, HERK, HER2K, TRMM, TRSM and validation | `gemm.py`, `products.cuh`, `solve.cuh`, `validation.cuh` | 42 |
+| `lapack` | LU, Cholesky, triangular inverse, QR/LQ, pivoted QR, least squares, Hermitian eigenproblem, SVD | `direct.cuh`, `householder.cuh`, `spectral.cuh` | 81 |
 | `sparse` | SpMV, SpMM, CSR diagonal, sparse triangular solve | `products.py`, `diagonal.cuh`, `triangular.cuh` | 8 |
-| `elementwise` | Add, Sub, Mul, Div, Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | `arithmetic.py`, `math.cuh` | 22 |
-| `reduction` | Sum, signed extrema and index merges, normalization | `sum.py`, `extrema.py`, `normalize.cuh` | 18 |
+| `elementwise` | Arithmetic, math, predicates, masks, conditional selection | `arithmetic.py`, `math.cuh`, `extended.cuh` | 53 |
+| `reduction` | Sum, product, mean, counts, statistics, extrema, normalization | `sum.py`, `extrema.py`, `normalize.cuh`, `statistics.cuh` | 42 |
+| `scan` | Tiled cooperative inclusive/exclusive and segmented scans | `prefix.cuh` | 8 |
+| `sorting` | Stable parallel merge passes for values and indices | `merge.cuh` | 12 |
 | `memory` | Fill | `fill.py` | 2 |
 | `indexing` | Gather, Scatter | `gather_scatter.cuh` | 4 |
 | `convert` | FP32/FP64 conversion | `precision.cuh` | 2 |
 | `random` | Uniform, Normal | `distributions.cuh` | 4 |
-| **Total** | | | **196** |
+| **Total** | | | **354** |
 
 BLAS operations take ownership over more generic categories: DOT lives in
 Level 1 even though its pattern is aggregation, and TRSM belongs to Level 3
 even though its pattern is solving. Sparse operations belong to the sparse
 domain regardless of their dense counterparts' BLAS level. Triangular
 validation and norm finalization live next to their consuming operations.
+LAPACK stages are owned by their LAPACK domain, including the SVD rank
+count and orthogonal transformations. See the [LAPACK API](../../../ops/lapack/README.md)
+for supported routines and limits.
 Extensions are grouped with related BLAS operations without claiming full
 standard BLAS coverage. General normalization and signed extrema remain
 outside BLAS; norm stages shared by several norms have one Level 1 owner.
@@ -94,11 +102,11 @@ numerical domains. A single image can contain multiple domains.
 | `vector.ptx` | `sources/vector_module.py` | ISA 6.0 / SM 5.0 | 38 |
 | `reduction.ptx` | `sources/reduction_module.py` | ISA 6.0 / SM 5.0 | 19 |
 | `reduction_warp.ptx` | Same composition, warp variant | ISA 7.0 / SM 6.0 | 19 |
-| `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 120 |
+| `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 278 |
 
-The 196 entries include 19 equivalent symbols across the two reduction
+The 354 entries include 19 equivalent symbols across the two reduction
 variants, as well as native implementation stages such as validation and
-merge kernels. There are 177 distinct symbols; previously supported symbols keep their launch ABI and compatibility requirements.
+merge kernels. There are 335 distinct symbols; previously supported symbols keep their launch ABI and compatibility requirements.
 
 ## Generation and testing
 

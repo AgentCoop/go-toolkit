@@ -37,10 +37,13 @@ buffers. The solver explicitly chooses where its working data lives.
 | [compute](.) | Runtime, device discovery and opening and individual closure, execution bindings and stream lifecycle. |
 | [ops/vector](ops/vector) | Typed vector operations: arithmetic, updates, reductions and scalar-dependent operations. |
 | [ops/linalg](ops/linalg) | Dense matrix products, rank updates and triangular solves. |
+| [ops/lapack](ops/lapack) | Dense factorizations, linear systems, least squares and spectral decompositions. |
 | [ops/sparse](ops/sparse) | CSR storage, assembly, sparse products, diagonal extraction and triangular solves. |
 | [ops/scalar](ops/scalar) | Resident typed scalar arithmetic and real transforms. |
 | [ops/elementwise](ops/elementwise) | Real-valued strided vector transforms. |
 | [ops/reduction](ops/reduction) | Fused dot pairs and ordered batched reductions. |
+| [ops/scan](ops/scan) | Inclusive/exclusive prefix and segmented scans. |
+| [ops/sorting](ops/sorting) | Stable value sorting and argsort with explicit scratch. |
 | [ops/convert](ops/convert) | Explicit same-device precision conversion. |
 | [ops/random](ops/random) | Explicit-seed uniform and standard normal fills. |
 | [plan](plan) | Reusable host-side stream submission sequences. |
@@ -323,12 +326,16 @@ can use additional streams where beneficial.
 | Min, Max, ArgMin, ArgMax | Real; synchronous | Real; synchronous |
 | Dense GEMV, GER, TRSV | Real and complex | Real |
 | BLAS Level 3 (GEMMEx, SYMM, HEMM, SYRKEx, SYR2K, HERK, HER2K, TRMM, TRSMEx) | Real and complex | Real and complex (numerical PTX) |
+| [LAPACK core](ops/lapack/README.md) (LU, Cholesky, QR/LQ, pivoted QR, least squares, Hermitian eigenproblem, SVD) | Real and complex | Real and complex (numerical PTX) |
 | Legacy GEMM, SYRK, TRSM | Real and complex | Real (portable), complex (numerical PTX) |
 | Canonical CSR SpMV, SpMM | Real and complex | Real; int32 structure |
 | Resident scalar arithmetic | Real and complex | Real |
-| Elementwise Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | Real | Real (numerical PTX) |
+| Elementwise math, arithmetic, comparisons, predicates and masks | Real and complex (ordered math real only) | Same (numerical PTX) |
+| Resident reductions: sum/product/mean, statistics, counts, extrema | Real and complex (extrema/LogSumExp real only) | Same (numerical PTX) |
+| Prefix and segmented scans | Real, complex, signed/unsigned 32/64-bit integers | Same (numerical PTX) |
+| Stable sort/argsort | Real, signed/unsigned 32/64-bit integers | Same (numerical PTX) |
 | Gather, Scatter, Normalize | Real and complex | Real (numerical PTX) |
-| Fused DotPair; batched Dot and Norm2 | Real and complex | Real (DotPair requires numerical PTX) |
+| Fused DotPair; batched Dot and Norm2 | Real and complex | Real and complex (DotPair requires numerical PTX) |
 | Matrix Copy, Scale, Fill, TransposeCopy; batched GEMV | Real and complex | Real |
 | Batched GEMM | Real and complex | Real (portable), complex (numerical PTX) |
 | COO to CSR, CSR to CSC | Host assembly | Explicit host assembly and upload |

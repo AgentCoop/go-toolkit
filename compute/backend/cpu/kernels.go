@@ -9,6 +9,7 @@ import (
 	"go-toolkit/compute/descriptor"
 	"go-toolkit/compute/device"
 	"go-toolkit/compute/dispatch"
+	"go-toolkit/compute/ops/lapack"
 	"go-toolkit/compute/ops/linalg"
 	"go-toolkit/compute/ops/sparse"
 	"go-toolkit/compute/ops/vector"
@@ -47,6 +48,10 @@ func kernels(workers int, simd bool) backend.KernelProviderFunc {
 			return err
 		}
 		for _, reg := range []func() error{
+			func() error { return registerLAPACK(r, lapack.Float32()) },
+			func() error { return registerLAPACK(r, lapack.Float64()) },
+			func() error { return registerLAPACK(r, lapack.Complex64()) },
+			func() error { return registerLAPACK(r, lapack.Complex128()) },
 			func() error {
 				return registerExtrema(r, vector.Float32(), dispatch.Key{Device: device.KindCPU, DType: descriptor.Float32, Layout: descriptor.Strided}, workers)
 			},

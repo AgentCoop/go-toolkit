@@ -41,3 +41,8 @@ template<class R> struct BLASTraits<BLASComplex<R>>{
 
 #define BLAS_PARAMS PARAMS(double),U flags
 #define BLAS_ARGS n,y,ys,x,xs,alpha,beta,aux,cols,rs,cs,inner,br,bc,offsets,indices,flags
+
+template<class T> __device__ double numericReal(T v){return double(v);}
+template<class T> __device__ double numericImag(T){return 0;}
+template<class R> __device__ double numericReal(BLASComplex<R> v){return double(v.re);}
+template<class R> __device__ double numericImag(BLASComplex<R> v){return double(v.im);}

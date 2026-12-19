@@ -13,9 +13,12 @@ import (
 	"go-toolkit/compute/memory"
 	"go-toolkit/compute/ops/convert"
 	"go-toolkit/compute/ops/elementwise"
+	"go-toolkit/compute/ops/lapack"
 	"go-toolkit/compute/ops/linalg"
 	"go-toolkit/compute/ops/random"
 	"go-toolkit/compute/ops/reduction"
+	"go-toolkit/compute/ops/scan"
+	"go-toolkit/compute/ops/sorting"
 	"go-toolkit/compute/ops/sparse"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
@@ -57,6 +60,18 @@ const (
 
 func bindNumeric[T view.Scalar](v view.Vector[T], slot uint8) numericBinding {
 	return numericBinding{v, view.DTypeOf[T]().Size(), slot}
+}
+
+// decodeNumericalStatus preserves the simple checked-error contract while
+// allowing multi-status kernels (such as LAPACK) to distinguish failure causes.
+func decodeNumericalStatus(checked error, code uint32) error {
+	if code == 0 {
+		return nil
+	}
+	if d, ok := checked.(interface{ decodeStatus(uint32) error }); ok {
+		return d.decodeStatus(code)
+	}
+	return checked
 }
 
 // runNumerical borrows all storage, validates it under the context lock,
@@ -195,10 +210,7 @@ func runNumericalWithCheck(ctx context.Context, k compute.KernelContext, name, p
 	if staged != nil {
 		// Keep the staging alive until the stream/event proves DMA completion.
 		staged.publish = func(data []byte) error {
-			if binary.LittleEndian.Uint32(data) != 0 {
-				return checked
-			}
-			return nil
+			return decodeNumericalStatus(checked, binary.LittleEndian.Uint32(data))
 		}
 		s.staged = append(s.staged, staged)
 		s.pendingBytes += 4
@@ -211,9 +223,7 @@ func runNumericalWithCheck(ctx context.Context, k compute.KernelContext, name, p
 		if err := d.api.read(d.handle, args.aux, status[:]); err != nil {
 			return err
 		}
-		if binary.LittleEndian.Uint32(status[:]) != 0 {
-			return checked
-		}
+		return decodeNumericalStatus(checked, binary.LittleEndian.Uint32(status[:]))
 	}
 	return nil
 }
@@ -281,7 +291,7 @@ func registerIndexed[T realNumber](r *dispatch.Registry, o vector.Operations[T],
 	})
 	return numericPair(r, key, o.NormalizeOp, o.NormalizeAsyncOp, norm)
 }
-func registerPairReduction[T realNumber](r *dispatch.Registry, o reduction.Operations[T], suffix string) error {
+func registerPairReduction[T vector.Number](r *dispatch.Registry, o reduction.Operations[T], suffix string) error {
 	key := numericKey[T](descriptor.Strided)
 	f32 := view.DTypeOf[T]() == descriptor.Float32
 	fn := reduction.DotPairKernel[T](func(c context.Context, k compute.KernelContext, d, x, y, z view.Vector[T]) error {
@@ -319,6 +329,35 @@ func registerSparseExtra[T realNumber](r *dispatch.Registry, o sparse.Operations
 }
 func registerNumeric(r *dispatch.Registry) error {
 	for _, fn := range []func() error{
+		func() error { return registerMask(r) },
+		func() error { return registerScan(r, scan.Uint32(), "u32") },
+		func() error { return registerScan(r, scan.Uint64(), "u64") },
+		func() error { return registerCoreReduction(r, reduction.Float32().Core, "f32") },
+		func() error { return registerCoreReduction(r, reduction.Float64().Core, "f64") },
+		func() error { return registerCoreReduction(r, reduction.Complex64().Core, "c64") },
+		func() error { return registerCoreReduction(r, reduction.Complex128().Core, "c128") },
+		func() error { return registerScan(r, scan.Float32(), "f32") },
+		func() error { return registerScan(r, scan.Float64(), "f64") },
+		func() error { return registerScan(r, scan.Complex64(), "c64") },
+		func() error { return registerScan(r, scan.Complex128(), "c128") },
+		func() error { return registerScan(r, scan.Int32(), "i32") },
+		func() error { return registerScan(r, scan.Int64(), "i64") },
+		func() error { return registerSorting(r, sorting.Float32(), "f32") },
+		func() error { return registerSorting(r, sorting.Float64(), "f64") },
+		func() error { return registerSorting(r, sorting.Int32(), "i32") },
+		func() error { return registerSorting(r, sorting.Int64(), "i64") },
+		func() error { return registerSorting(r, sorting.Uint32(), "u32") },
+		func() error { return registerSorting(r, sorting.Uint64(), "u64") },
+		func() error { return registerBasicElementwise(r, elementwise.Float32().BasicOperations, "f32") },
+		func() error { return registerExtendedReal(r, elementwise.Float32().ExtendedReal, "f32") },
+		func() error { return registerBasicElementwise(r, elementwise.Float64().BasicOperations, "f64") },
+		func() error { return registerExtendedReal(r, elementwise.Float64().ExtendedReal, "f64") },
+		func() error { return registerBasicElementwise(r, elementwise.Complex64(), "c64") },
+		func() error { return registerBasicElementwise(r, elementwise.Complex128(), "c128") },
+		func() error { return registerLAPACK(r, lapack.Float32(), "f32") },
+		func() error { return registerLAPACK(r, lapack.Float64(), "f64") },
+		func() error { return registerLAPACK(r, lapack.Complex64(), "c64") },
+		func() error { return registerLAPACK(r, lapack.Complex128(), "c128") },
 		func() error { return registerBLAS1(r, vector.Float32(), "f32") },
 		func() error { return registerBLAS1(r, vector.Float64(), "f64") },
 		func() error { return registerBLAS1(r, vector.Complex64(), "c64") },
@@ -333,6 +372,8 @@ func registerNumeric(r *dispatch.Registry) error {
 		func() error { return registerRandom(r, random.Float32(), "f32") }, func() error { return registerRandom(r, random.Float64(), "f64") },
 		func() error { return registerIndexed(r, vector.Float32(), "f32") }, func() error { return registerIndexed(r, vector.Float64(), "f64") },
 		func() error { return registerPairReduction(r, reduction.Float32(), "f32") }, func() error { return registerPairReduction(r, reduction.Float64(), "f64") },
+		func() error { return registerPairReduction(r, reduction.Complex64(), "c64") },
+		func() error { return registerPairReduction(r, reduction.Complex128(), "c128") },
 		func() error { return registerSparseExtra(r, sparse.Float32(), "f32") }, func() error { return registerSparseExtra(r, sparse.Float64(), "f64") },
 	} {
 		if err := fn(); err != nil {

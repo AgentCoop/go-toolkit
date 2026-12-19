@@ -21,10 +21,16 @@ names remain unchanged.
 | scalar | Add, Sub, Mul, Div, Copy, Fill | Real/complex | Real |
 | scalar / elementwise | Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | Real | Real* |
 | vector | Gather, Scatter, Normalize | Real/complex | Real* |
-| reduction | DotPair, DotBatch, Norm2Batch | Real/complex | Real (DotPair*) |
+| reduction | DotPair, DotBatch, Norm2Batch | Real/complex | Real/complex (DotPair*) |
+| elementwise | Extended functions, arithmetic, predicates, masks, conditional selection | Real/complex (ordered functions real only) | Same* |
+| reduction | Sum, Product, Mean, statistics, counts, resident extrema | Real/complex (extrema and LogSumExp real only) | Same* |
+| scan | Inclusive/exclusive and segmented sum/product/min/max | FP32/64, C64/128, I32/64, U32/64 (min/max noncomplex) | Same* |
+| sorting | Stable Sort, Argsort | FP32/64, I32/64, U32/64 | Same* |
 | linalg | Copy, Scale, Fill, TransposeCopy, GEMVBatch | Real/complex | Real |
 | linalg | GEMMBatch | Real/complex | Real, complex* |
 | linalg | GEMMEx, SYMM, HEMM, SYRKEx, SYR2K, HERK, HER2K, TRMM, TRSMEx | Real/complex | Real/complex* |
+| lapack | LU, Cholesky, triangular inverse and solve, QR/LQ, pivoted QR | Real/complex | Real/complex* |
+| lapack | GELS, GELSS, SYEV/HEEV, GESVD, Q generation/application | Real/complex | Real/complex* |
 | sparse | COOToCSR, CSRToCSC | Host | Host assembly + explicit upload |
 | sparse | UpdateValues, UpdateValuesAt, Diagonal, TRSV | Real/complex | Real (all except UpdateValues*) |
 | convert | FP32 -> FP64, FP64 -> FP32 | Both | Both* |
@@ -53,6 +59,9 @@ NaN bounds or reversed bounds, and propagates NaN input. Transcendentals
 are evaluated as float64 before narrowing to the destination type;
 cross-backend bitwise equality is not guaranteed.
 
+For extended arithmetic, logic, comparisons and more real transforms, see
+[Elementwise operations](elementwise/README.md).
+
 ## Multi-result reductions
 
 `reduction.Float64().DotPairAsync(ctx, s, out, x, y, z)` writes two
@@ -63,6 +72,14 @@ zeros. CPU merges parallel partial pairs; CUDA uses one cooperative block.
 DotBatch and Norm2Batch accept slices of typed item structs with resident
 ScalarView results. The asynchronous variants enqueue reductions in order.
 The synchronous variants create and drain a stream without scalar readback.
+
+The [reduction reference](reduction/README.md) describes resident aggregate
+results, NaN handling and statistical semantics.
+
+## Scans and sorting
+
+See [Scan](scan/README.md) and [Sorting](sorting/README.md) for prefix
+aggregation, segmentation, stable merge sort and workspace requirements.
 
 ## Dense algebra
 
@@ -77,6 +94,12 @@ and GEMVBatch run ordered individual operations; async variants submit the
 same sequence. Batches validate dimensions before submission but are not
 transactional; later dispatch or execution errors do not roll back earlier
 items. Other callers sharing a stream must coordinate submissions.
+
+## LAPACK
+
+See the [LAPACK reference](lapack/README.md) for dense factorizations,
+linear systems, least squares and spectral decompositions, including supported
+views, workspace and execution semantics.
 
 ## Sparse algebra
 

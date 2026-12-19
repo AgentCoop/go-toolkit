@@ -15,6 +15,8 @@ import (
 type Real interface{ float32 | float64 }
 type Kernel[T Real] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], T, T) error
 type Operations[T Real] struct {
+	BasicOperations[T]
+	ExtendedReal[T]
 	AbsOp, AbsAsyncOp               dispatch.Operation[Kernel[T]]
 	SqrtOp, SqrtAsyncOp             dispatch.Operation[Kernel[T]]
 	ExpOp, ExpAsyncOp               dispatch.Operation[Kernel[T]]
@@ -26,6 +28,7 @@ type Operations[T Real] struct {
 
 func define[T Real](suffix string) Operations[T] {
 	return Operations[T]{
+		BasicOperations: basic[T](suffix), ExtendedReal: extendedReal[T](suffix),
 		AbsOp: dispatch.Define[Kernel[T]]("elementwise.abs." + suffix), AbsAsyncOp: dispatch.Define[Kernel[T]]("elementwise.abs.async." + suffix),
 		SqrtOp: dispatch.Define[Kernel[T]]("elementwise.sqrt." + suffix), SqrtAsyncOp: dispatch.Define[Kernel[T]]("elementwise.sqrt.async." + suffix),
 		ExpOp: dispatch.Define[Kernel[T]]("elementwise.exp." + suffix), ExpAsyncOp: dispatch.Define[Kernel[T]]("elementwise.exp.async." + suffix),

@@ -11,6 +11,8 @@ import (
 	"go-toolkit/compute/ops/linalg"
 	"go-toolkit/compute/ops/random"
 	"go-toolkit/compute/ops/reduction"
+	"go-toolkit/compute/ops/scan"
+	"go-toolkit/compute/ops/sorting"
 	"go-toolkit/compute/ops/sparse"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
@@ -287,6 +289,31 @@ func registerSparseExtra[T vector.Number](r *dispatch.Registry, o sparse.Operati
 }
 func registerNumeric(r *dispatch.Registry, w int) error {
 	for _, fn := range []func() error{
+		func() error { return registerMask(r, w) },
+		func() error { return registerScan(r, scan.Uint32()) },
+		func() error { return registerScan(r, scan.Uint64()) },
+		func() error { return registerCoreReduction(r, reduction.Float32().Core) },
+		func() error { return registerCoreReduction(r, reduction.Float64().Core) },
+		func() error { return registerCoreReduction(r, reduction.Complex64().Core) },
+		func() error { return registerCoreReduction(r, reduction.Complex128().Core) },
+		func() error { return registerScan(r, scan.Float32()) },
+		func() error { return registerScan(r, scan.Float64()) },
+		func() error { return registerScan(r, scan.Complex64()) },
+		func() error { return registerScan(r, scan.Complex128()) },
+		func() error { return registerScan(r, scan.Int32()) },
+		func() error { return registerScan(r, scan.Int64()) },
+		func() error { return registerSorting(r, sorting.Float32()) },
+		func() error { return registerSorting(r, sorting.Float64()) },
+		func() error { return registerSorting(r, sorting.Int32()) },
+		func() error { return registerSorting(r, sorting.Int64()) },
+		func() error { return registerSorting(r, sorting.Uint32()) },
+		func() error { return registerSorting(r, sorting.Uint64()) },
+		func() error { return registerBasicElementwise(r, elementwise.Float32().BasicOperations, w) },
+		func() error { return registerExtendedReal(r, elementwise.Float32().ExtendedReal, w) },
+		func() error { return registerBasicElementwise(r, elementwise.Float64().BasicOperations, w) },
+		func() error { return registerExtendedReal(r, elementwise.Float64().ExtendedReal, w) },
+		func() error { return registerBasicElementwise(r, elementwise.Complex64(), w) },
+		func() error { return registerBasicElementwise(r, elementwise.Complex128(), w) },
 		func() error { return registerMath(r, elementwise.Float32(), w) }, func() error { return registerMath(r, elementwise.Float64(), w) },
 		func() error {
 			return registerConvert(r, convert.Float32ToFloat64(), w, func(x float32) float64 { return float64(x) })

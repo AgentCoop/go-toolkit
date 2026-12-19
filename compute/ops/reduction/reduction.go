@@ -13,12 +13,14 @@ import (
 
 type DotPairKernel[T vector.Number] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], view.Vector[T], view.Vector[T]) error
 type Operations[T vector.Number] struct {
+	Core[T]
 	DotPairOp, DotPairAsyncOp dispatch.Operation[DotPairKernel[T]]
 	v                         vector.Operations[T]
 }
 
 func define[T vector.Number](s string, v vector.Operations[T]) Operations[T] {
 	return Operations[T]{
+		core[T](s),
 		dispatch.Define[DotPairKernel[T]]("reduction.dotpair." + s), dispatch.Define[DotPairKernel[T]]("reduction.dotpair.async." + s), v,
 	}
 }
