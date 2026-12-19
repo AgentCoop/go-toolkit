@@ -12,14 +12,17 @@ import (
 type SpMVKernel[T vector.Number] func(context.Context, compute.KernelContext, view.Vector[T], CSRMatrix[T], view.Vector[T], T, T) error
 type SpMMKernel[T vector.Number] func(context.Context, compute.KernelContext, view.Matrix[T], CSRMatrix[T], view.Matrix[T], T, T) error
 type Operations[T vector.Number] struct {
-	SpMVOp, SpMVAsyncOp dispatch.Operation[SpMVKernel[T]]
-	SpMMOp, SpMMAsyncOp dispatch.Operation[SpMMKernel[T]]
+	DiagonalOp, DiagonalAsyncOp dispatch.Operation[DiagonalKernel[T]]
+	TRSVOp                      dispatch.Operation[SolveKernel[T]]
+	SpMVOp, SpMVAsyncOp         dispatch.Operation[SpMVKernel[T]]
+	SpMMOp, SpMMAsyncOp         dispatch.Operation[SpMMKernel[T]]
 }
 
 func define[T vector.Number](suffix string) Operations[T] {
 	return Operations[T]{
-		dispatch.Define[SpMVKernel[T]]("sparse.spmv." + suffix), dispatch.Define[SpMVKernel[T]]("sparse.spmv.async." + suffix),
-		dispatch.Define[SpMMKernel[T]]("sparse.spmm." + suffix), dispatch.Define[SpMMKernel[T]]("sparse.spmm.async." + suffix),
+		DiagonalOp: dispatch.Define[DiagonalKernel[T]]("sparse.diagonal." + suffix), DiagonalAsyncOp: dispatch.Define[DiagonalKernel[T]]("sparse.diagonal.async." + suffix), TRSVOp: dispatch.Define[SolveKernel[T]]("sparse.trsv." + suffix),
+		SpMVOp: dispatch.Define[SpMVKernel[T]]("sparse.spmv." + suffix), SpMVAsyncOp: dispatch.Define[SpMVKernel[T]]("sparse.spmv.async." + suffix),
+		SpMMOp: dispatch.Define[SpMMKernel[T]]("sparse.spmm." + suffix), SpMMAsyncOp: dispatch.Define[SpMMKernel[T]]("sparse.spmm.async." + suffix),
 	}
 }
 
@@ -84,6 +87,9 @@ func mvValidate[T vector.Number](ctx context.Context, e *compute.Execution, y vi
 	if y.Alias(x) != view.Disjoint || y.Alias(a.ValuesView()) != view.Disjoint {
 		return vector.ErrAliasing
 	}
+	if off, idx, ok := a.DeviceStructure(); ok && (view.Overlaps(y.Dense(), off.Dense()) || view.Overlaps(y.Dense(), idx.Dense())) {
+		return vector.ErrAliasing
+	}
 	return nil
 }
 func (o Operations[T]) SpMV(ctx context.Context, e *compute.Execution, y view.Vector[T], a CSRMatrix[T], x view.Vector[T], alpha, beta T) error {
@@ -118,6 +124,9 @@ func mmValidate[T vector.Number](ctx context.Context, e *compute.Execution, y vi
 		return vector.ErrOverlappingOutput
 	}
 	if y.Alias(x) != view.Disjoint || y.Dense().Alias(a.ValuesView().Dense()) != view.Disjoint {
+		return vector.ErrAliasing
+	}
+	if off, idx, ok := a.DeviceStructure(); ok && (view.Overlaps(y.Dense(), off.Dense()) || view.Overlaps(y.Dense(), idx.Dense())) {
 		return vector.ErrAliasing
 	}
 	return nil

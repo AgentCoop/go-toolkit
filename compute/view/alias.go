@@ -192,3 +192,22 @@ func distinctStrideResidues[T Scalar](a, b denseView[T]) bool {
 	runtime.KeepAlive(b.data)
 	return delta%size == 0 && (delta/size)%uintptr(g) != 0
 }
+
+// Overlaps reports potential byte overlap between views of different scalar
+// types. Unlike Alias, it is deliberately conservative for interleaved views.
+func Overlaps[A, B Scalar](a Dense[A], b Dense[B]) bool {
+	if !a.Valid() || !b.Valid() {
+		return true
+	}
+	if a.count == 0 || b.count == 0 {
+		return false
+	}
+	if a.buffer != nil || b.buffer != nil {
+		if a.buffer == nil || a.buffer != b.buffer {
+			return false
+		}
+		as, bs := DTypeOf[A]().Size(), DTypeOf[B]().Size()
+		return a.lo*as < (b.hi+1)*bs && b.lo*bs < (a.hi+1)*as
+	}
+	return overlapSlices(a.data[a.lo:a.hi+1], b.data[b.lo:b.hi+1])
+}

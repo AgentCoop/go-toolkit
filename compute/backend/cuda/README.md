@@ -123,11 +123,24 @@ lazily once per opened CUDA context and reused by subsequent operations.
 The toolkit is not required for normal builds or runtime; the installed
 NVIDIA driver must include its PTX JIT compiler. Missing JIT support, unsupported
 PTX versions and module-load errors are reported without CPU fallback.
-Regenerate all PTX variants from this directory (Python 3 only):
+All PTX regeneration uses the single Python entry point
+`kernels/generate.py`. Regenerate every module from this directory
+(Python 3 and the CUDA 12.9 toolkit):
 
 ```sh
 go generate
 ```
+
+Regenerate only the portable vector and both reduction images without a CUDA
+toolkit:
+
+```sh
+python3 kernels/generate.py --module vector --module reduction
+```
+
+The `--module` option is repeatable. Without it, all four PTX images are
+generated and validated before any existing image is replaced. The compiler
+can be selected with `--nvcc` or the `NVCC` environment variable.
 
 The baseline PTX avoids a separate cubin for each GPU architecture, but it does
 not exploit architecture-specific instructions such as Tensor Core operations.
@@ -243,3 +256,49 @@ Native graph capture supports fixed AXPY/Scale sequences only; use
 `PrepareVectorGraph`, launch into an explicit stream, and close the graph.
 The native graph API is optional. These reference kernels are not
 architecture-tuned BLAS implementations.
+
+
+## Extended numerical PTX
+
+`kernels/numerical.cu` is compiled into the embedded `numerical.ptx` image
+with CUDA 12.9, PTX ISA 8.8, virtual target SM 5.0 and FMA contraction disabled.
+The driver JIT still selects the actual machine code for the GPU. Registration
+requires `cuda.numerical_ptx8.8` (compute capability 5.0+ and CUDA Driver API
+12.9+). Original portable and warp-reduction PTX modules remain independently
+eligible, including on earlier drivers. Unsupported new kernels fail dispatch;
+there is no CPU fallback or hidden operand transfer.
+
+The additional image contains FP32/FP64 transforms (including double-precision
+libdevice transcendental calculations), conversion, random fills, fused dot
+pairs, stable normalization, checked gather/scatter and sparse triangular
+solves, and diagonal extraction. All work executes on device; the checked
+synchronous operations return only a four-byte status to the host. Their
+single-thread reference implementations are not tuned for large inputs.
+Normalize and DotPair use one cooperative 256-thread block. These reference
+kernels prioritize numerical functionality, not maximum GPU throughput.
+
+`kernels/level3.cuh` is included in the numerical module and adds 40 entry
+points: the nine classical Level 3 routines and a triangular-diagonal
+validation kernel for each of FP32, FP64, complex64 and complex128.
+Complex operands remain resident in their interleaved representation.
+The Level 3 launch ABI carries complex coefficients and structured
+operation flags; existing portable entry points and their parameter
+layout are unchanged. Triangular solves validate the diagonal in one
+entry before parallel execution over independent right-hand sides.
+A checked four-byte status is staged for asynchronous completion.
+See [the Level 3 documentation](../../ops/linalg/README.md) for the complete
+operation contracts and limitations.
+
+Regenerate the checked-in image explicitly (CUDA 12.9 toolkit required only
+for regeneration):
+
+```sh
+python3 compute/backend/cuda/kernels/generate.py --module numerical --nvcc /usr/local/cuda/bin/nvcc
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 CUDA_CACHE_DISABLE=1 \
+  go test -count=1 -run '^(TestNumerical|TestLevel3)' ./compute/backend/cuda
+```
+
+The Python generator checks the emitted PTX version, target and address size
+so the driver compatibility floor cannot silently change. It disables GNU feature macros during compilation
+to avoid conflicting CUDA 12.9/new-glibc math declarations. Normal Go builds
+do not run nvcc.

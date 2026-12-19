@@ -18,7 +18,6 @@ import (
 	"go-toolkit/compute/view"
 )
 
-//go:generate python3 kernels/generate.py
 //go:embed kernels/vector.ptx
 var vectorSource string
 
@@ -60,7 +59,10 @@ func Kernels() backend.KernelProviderFunc {
 		if err := registerSparse(r, sparse.Float32(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float32, Layout: descriptor.CSR}, "f32"); err != nil {
 			return err
 		}
-		return registerSparse(r, sparse.Float64(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float64, Layout: descriptor.CSR}, "f64")
+		if err := registerSparse(r, sparse.Float64(), dispatch.Key{Device: device.KindCUDA, DType: descriptor.Float64, Layout: descriptor.CSR}, "f64"); err != nil {
+			return err
+		}
+		return registerNumeric(r)
 	}
 }
 func registerVector[T realNumber](r *dispatch.Registry, o vector.Operations[T], suffix string) error {

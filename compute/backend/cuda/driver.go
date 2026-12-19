@@ -37,6 +37,7 @@ type launchArgs struct {
 	cols, rs, cs     int
 	inner, br, bc    int
 	offsets, indices uint64
+	flags            uint64 // optional final parameter for Level 3 entries
 	f32              bool
 }
 

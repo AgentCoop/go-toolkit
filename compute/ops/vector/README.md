@@ -120,3 +120,19 @@ ArgMin and ArgMax are real-only synchronous reductions; NaN takes
 precedence and ties choose the earliest logical index. PrepareAXPY and
 PrepareScale bind live views and selected kernels for reuse; coefficients
 remain per-call arguments.
+
+
+## Indexed operations and normalization
+
+`Gather(ctx, exec, dst, src, indices)` reads
+`dst[i] = src[indices[i]]`; `Scatter` assigns `dst[indices[i]] = src[i]`.
+Indices are resident int32 vectors. Both operations check all indices before
+writing; duplicate scatter destinations are resolved in input order (last
+wins). Output/input and output/index overlap are rejected. These checked
+operators are synchronous.
+
+`Normalize` and `NormalizeAsync` scale a vector in place to unit Euclidean
+norm, using scaled accumulation and division to avoid overflowing the norm
+itself for finite inputs. Zero vectors are unchanged. NaN propagates and
+infinite entries follow division by infinity. CPU supports real and complex;
+CUDA real kernels require the numerical PTX module.

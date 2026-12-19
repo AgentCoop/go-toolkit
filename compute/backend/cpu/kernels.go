@@ -82,7 +82,7 @@ func kernels(workers int, simd bool) backend.KernelProviderFunc {
 				return err
 			}
 		}
-		return nil
+		return registerNumeric(r, workers)
 	}
 }
 

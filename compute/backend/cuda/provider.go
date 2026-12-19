@@ -47,6 +47,9 @@ func infoFor(ordinal int, g gpuInfo) device.Info {
 	if portableVector.compatible(g) {
 		info.Features = append(info.Features, vectorPTX)
 	}
+	if numericalModule.compatible(g) {
+		info.Features = append(info.Features, numericalPTX)
+	}
 	if warpReduction.compatible(g) {
 		info.Features = append(info.Features, warpReductionPTX)
 	}
@@ -141,6 +144,8 @@ type Device struct {
 	cache              deviceCache
 	pinned             pinnedCache
 	vectorModule       loadedPTX
+	numericalModule    loadedPTX
+	numericalStatus    uint64
 	reductionModule    loadedPTX
 	gpu                gpuInfo
 	portableOnly       bool

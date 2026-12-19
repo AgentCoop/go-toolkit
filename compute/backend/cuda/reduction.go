@@ -17,7 +17,6 @@ import (
 	"go-toolkit/compute/view"
 )
 
-//go:generate python3 kernels/generate_reduction.py
 //go:embed kernels/reduction.ptx
 var reductionSource string
 

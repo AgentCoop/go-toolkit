@@ -2,6 +2,7 @@ package view
 
 import (
 	"go-toolkit/compute"
+	"go-toolkit/compute/descriptor"
 )
 
 // ScalarView is a one-element borrowed view. Vector exposes the existing
@@ -40,3 +41,13 @@ func (s ScalarView[T]) Vector() Vector[T]       { return s.v }
 func (s ScalarView[T]) Device() *compute.Device { return s.v.Device() }
 func (s ScalarView[T]) At() T                   { return s.v.At(0) }
 func (s ScalarView[T]) Set(v T)                 { s.v.Set(0, v) }
+
+// Valid reports structural initialization.
+func (s ScalarView[T]) Valid() bool                       { return s.v.Valid() && s.v.Len() == 1 }
+func (s ScalarView[T]) Descriptor() descriptor.Descriptor { return s.v.Descriptor() }
+func (s ScalarView[T]) ValidateFor(e *compute.Execution) error {
+	if !s.Valid() {
+		return ErrInvalidView
+	}
+	return s.v.ValidateFor(e)
+}

@@ -181,12 +181,14 @@ static result get_function(uintptr_t ctx, uintptr_t mod,const char *name,uintptr
     return finish(r);
 }
 static result launch_vector(uintptr_t ctx, uintptr_t fn,
-    int64_t n,uint64_t y,int64_t ys,uint64_t x,int64_t xs,double alpha,double beta,uint64_t aux,int64_t cols,int64_t rs,int64_t cs,int64_t inner,int64_t br,int64_t bc,uint64_t offsets,uint64_t indices,int f32,uintptr_t queue) {
+    int64_t n,uint64_t y,int64_t ys,uint64_t x,int64_t xs,double alpha,double beta,uint64_t aux,int64_t cols,int64_t rs,int64_t cs,int64_t inner,int64_t br,int64_t bc,uint64_t offsets,uint64_t indices,uint64_t flags,int f32,uintptr_t queue) {
     result r=p_CtxPush((context)ctx); if(r) return r;
     float alpha32=(float)alpha, beta32=(float)beta;
     devptr yp=(devptr)y, xp=(devptr)x;
     devptr ap=(devptr)aux, op=(devptr)offsets, ip=(devptr)indices;
-    void *args[]={&n,&yp,&ys,&xp,&xs,f32?(void*)&alpha32:(void*)&alpha,f32?(void*)&beta32:(void*)&beta,&ap,&cols,&rs,&cs,&inner,&br,&bc,&op,&ip};
+    // The driver consumes the parameter count in the entry's metadata.
+    // Legacy entries use the original 16 parameters; Level 3 adds flags.
+    void *args[]={&n,&yp,&ys,&xp,&xs,f32?(void*)&alpha32:(void*)&alpha,f32?(void*)&beta32:(void*)&beta,&ap,&cols,&rs,&cs,&inner,&br,&bc,&op,&ip,&flags};
     unsigned int threads=256;
     int64_t blocks=1+(n-1)/threads;
     if(blocks>65535) blocks=65535;
@@ -411,7 +413,7 @@ func (nativeDriver) launchFunction(ctx, fn uintptr, name string, args launchArgs
 	if args.f32 {
 		f32 = 1
 	}
-	return status("cuLaunchKernel "+name, C.launch_vector(C.uintptr_t(ctx), C.uintptr_t(fn), C.int64_t(args.n), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.x), C.int64_t(args.xs), C.double(args.alpha), C.double(args.beta), C.uint64_t(args.aux), C.int64_t(args.cols), C.int64_t(args.rs), C.int64_t(args.cs), C.int64_t(args.inner), C.int64_t(args.br), C.int64_t(args.bc), C.uint64_t(args.offsets), C.uint64_t(args.indices), f32, C.uintptr_t(args.stream)))
+	return status("cuLaunchKernel "+name, C.launch_vector(C.uintptr_t(ctx), C.uintptr_t(fn), C.int64_t(args.n), C.uint64_t(args.y), C.int64_t(args.ys), C.uint64_t(args.x), C.int64_t(args.xs), C.double(args.alpha), C.double(args.beta), C.uint64_t(args.aux), C.int64_t(args.cols), C.int64_t(args.rs), C.int64_t(args.cs), C.int64_t(args.inner), C.int64_t(args.br), C.int64_t(args.bc), C.uint64_t(args.offsets), C.uint64_t(args.indices), C.uint64_t(args.flags), f32, C.uintptr_t(args.stream)))
 }
 
 func (d nativeDriver) reduce(ctx, mod uintptr, name string, args reductionArgs) error {

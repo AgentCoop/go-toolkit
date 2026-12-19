@@ -62,6 +62,65 @@ for string utilities and Unicode behavior.
 
 ## Verification
 
+The repository-wide runner requires Python 3.9+ and Go. It runs from the
+repository root regardless of your current working directory. See the
+[scripts README](scripts/README.md) for the full CLI reference, profile
+semantics, CI usage and extension guide.
+
+```sh
+# All ordinary Go tests (also the default profile).
+python3 scripts/test.py unit
+
+# All correctness profiles, including strict CUDA and PTX validation.
+python3 scripts/test.py all
+
+# General correctness profiles for selected packages only.
+python3 scripts/test.py all --package ./algo/... --package ./ds/...
+
+# Run multiple individual profiles for any package.
+python3 scripts/test.py unit race vet --package ./lang/di
+
+# Require a physical CUDA device or all supported PTX variants.
+python3 scripts/test.py cuda
+python3 scripts/test.py cuda-jit
+
+# Run any Go package's benchmarks separately.
+python3 scripts/test.py benchmark --package ./ds/heap --benchtime 200ms --bench-count 3
+python3 scripts/test.py benchmark --package ./compute/backend/cuda --benchmark-require-gpu
+```
+
+| Profile | Scope and behavior |
+|---|---|
+| `unit` | Go tests, including integration tests when available; uncached |
+| `race` | Go tests with the race detector; requires CGO and a supported toolchain |
+| `cpu` | Go tests with CGO disabled (no native CUDA backend) |
+| `vet` | Go static analysis |
+| `cuda` | Dedicated CUDA package tests; physical GPU required |
+| `cuda-jit` | Dedicated CUDA tests with the JIT cache disabled; requires GPU, graph capture, warp PTX and numerical PTX support |
+| `generator` | Python PTX generation tests, no CUDA toolkit required |
+| `benchmark` | Go benchmarks only, with allocation metrics; optional strict GPU requirement |
+| `all` | All correctness profiles, excluding benchmarks; with an explicit package scope, runs only the four general profiles |
+
+Package patterns are repeatable with `-p` or `--package` and default to
+`./...`. They apply to the general Go profiles and benchmarks, while
+explicitly requested CUDA and generator profiles retain their dedicated
+scope. Ordinary and CPU-only profiles do not require a GPU; the strict CUDA
+profiles are intended for compatible hardware and drivers.
+
+The runner streams each command's output and prints a timing and pass/fail
+summary. It returns a nonzero exit status if any profile fails, continues
+through all selected profiles by default, and supports `--fail-fast` and
+`--dry-run`. Benchmarks default to 100ms and one repetition; use
+`--bench REGEXP` to filter individual benchmarks.
+
+To test the runner itself without Go or CUDA:
+
+```sh
+python3 -m unittest discover -s scripts -p test_runner.py
+```
+
+The underlying Go commands remain available directly:
+
 ```sh
 go test ./...
 go test -race ./...

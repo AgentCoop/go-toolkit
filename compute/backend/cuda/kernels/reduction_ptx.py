@@ -1,6 +1,4 @@
-#!/usr/bin/env python3
 """Generate portable shared-memory and newer warp-shuffle reduction modules."""
-from pathlib import Path
 
 PORTABLE_HEADER = ".version 6.0\n.target sm_50\n.address_size 64\n"
 WARP_HEADER = ".version 7.0\n.target sm_60\n.address_size 64\n"
@@ -316,10 +314,16 @@ done:
 }
 """
     return body
-for filename, header, warp in (
-        ("reduction.ptx", PORTABLE_HEADER, False),
-        ("reduction_warp.ptx", WARP_HEADER, True)):
-    Path(__file__).with_name(filename).write_text(
-        header + "".join(entry(op, dtype, warp) for dtype in ("f32","f64")
-                         for op in ("dot","sum","abs_sum","abs_max","scaled_square","scaled_square_device")) + FINALIZE + "".join(extremum(kind,dtype) for kind in ("minimum","maximum") for dtype in ("f32","f64")) + "".join(extremum(kind,"f64",True) for kind in ("minimum","maximum"))
+def render(warp=False):
+    """Render the portable or warp-shuffle reduction image."""
+    header = WARP_HEADER if warp else PORTABLE_HEADER
+    return (
+        header
+        + "".join(entry(op, dtype, warp) for dtype in ("f32", "f64")
+                  for op in ("dot", "sum", "abs_sum", "abs_max",
+                             "scaled_square", "scaled_square_device"))
+        + FINALIZE
+        + "".join(extremum(kind, dtype) for kind in ("minimum", "maximum")
+                  for dtype in ("f32", "f64"))
+        + "".join(extremum(kind, "f64", True) for kind in ("minimum", "maximum"))
     )

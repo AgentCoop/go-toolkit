@@ -33,7 +33,12 @@ buffers. The solver explicitly chooses where its working data lives.
 | [compute](.) | Runtime, device discovery and opening and individual closure, execution bindings and stream lifecycle. |
 | [ops/vector](ops/vector) | Typed vector operations: arithmetic, updates, reductions and scalar-dependent operations. |
 | [ops/linalg](ops/linalg) | Dense matrix products, rank updates and triangular solves. |
-| [ops/sparse](ops/sparse) | CSR storage, sparse vector and matrix products. |
+| [ops/sparse](ops/sparse) | CSR storage, assembly, sparse products, diagonal extraction and triangular solves. |
+| [ops/scalar](ops/scalar) | Resident typed scalar arithmetic and real transforms. |
+| [ops/elementwise](ops/elementwise) | Real-valued strided vector transforms. |
+| [ops/reduction](ops/reduction) | Fused dot pairs and ordered batched reductions. |
+| [ops/convert](ops/convert) | Explicit same-device precision conversion. |
+| [ops/random](ops/random) | Explicit-seed uniform and standard normal fills. |
 | [plan](plan) | Reusable host-side stream submission sequences. |
 | [ops/transfer](ops/transfer) | Explicit upload and download between host and device storage. |
 | [descriptor](descriptor) | Type, layout and operation metadata. |
@@ -311,8 +316,20 @@ can use additional streams where beneficial.
 | Arithmetic, AXPY/AXPBY, Scale, Fill, Copy, Swap | FP32, FP64, complex64/128 | FP32, FP64 |
 | Dot, DotConj, Sum, Norm1/2/Inf | Parallel, real and complex | Parallel, real |
 | Min, Max, ArgMin, ArgMax | Real; synchronous | Real; synchronous |
-| Dense GEMV, GEMM, GER, SYRK, TRSV, TRSM | Real and complex | Real |
+| Dense GEMV, GER, TRSV | Real and complex | Real |
+| BLAS Level 3 (GEMMEx, SYMM, HEMM, SYRKEx, SYR2K, HERK, HER2K, TRMM, TRSMEx) | Real and complex | Real and complex (numerical PTX) |
+| Legacy GEMM, SYRK, TRSM | Real and complex | Real (portable), complex (numerical PTX) |
 | Canonical CSR SpMV, SpMM | Real and complex | Real; int32 structure |
+| Resident scalar arithmetic | Real and complex | Real |
+| Elementwise Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | Real | Real (numerical PTX) |
+| Gather, Scatter, Normalize | Real and complex | Real (numerical PTX) |
+| Fused DotPair; batched Dot and Norm2 | Real and complex | Real (DotPair requires numerical PTX) |
+| Matrix Copy, Scale, Fill, TransposeCopy; batched GEMV | Real and complex | Real |
+| Batched GEMM | Real and complex | Real (portable), complex (numerical PTX) |
+| COO to CSR, CSR to CSC | Host assembly | Explicit host assembly and upload |
+| Sparse value update, diagonal, sparse TRSV | Real and complex | Real (indexed update, diagonal, TRSV require numerical PTX) |
+| FP32/64 and complex precision conversion | Both | FP32/64 (numerical PTX) |
+| Seeded uniform and standard normal fills | Real | Real (numerical PTX) |
 | Asynchronous streams and events | Bounded Go queues | Native CUDA streams/events |
 | SIMD | AVX2/AVX-512F for eligible real AXPY/Scale | GPU grid-stride kernels |
 | Reusable execution | Prepared operations and plans | Prepared operations, plans and restricted native graphs |
@@ -331,9 +348,12 @@ The CUDA backend uses embedded PTX selected by actual GPU and driver capabilitie
 | --- | --- | --- |
 | Portable baseline (PTX 6.0) | SM 5.0 | CUDA 9.0 |
 | Optimized warp reductions (PTX 7.0) | SM 6.0 | CUDA 11.0 |
+| Additional numerical kernels (PTX 8.8) | SM 5.0 | CUDA 12.9 |
 
 Applications do not hardcode a GPU architecture. `cuda.NewPortable()` requests
-the baseline path. Native CUDA currently targets Linux amd64 with cgo and a
+the baseline path for the original kernel families. The separate numerical
+module is capability-gated and does not change the existing PTX requirements.
+Native CUDA currently targets Linux amd64 with cgo and a
 working NVIDIA driver; the toolkit is not required for normal builds.
 See [CUDA backend documentation](backend/cuda/README.md).
 
@@ -355,6 +375,11 @@ allocated device buffers. The same GEMV operation works on those views.
 GEMM computes `C = alpha*A*B + beta*C`; SYRK updates the full matrix
 using the transpose (not a conjugate transpose). TRSV and TRSM solve
 triangular systems in place and detect zero non-unit diagonals.
+The full [BLAS Level 3 API](ops/linalg/README.md) additionally supports
+transpose/conjugate-transpose options, triangular side/diagonal selection,
+symmetric and Hermitian multiplication, and selected-triangle rank updates.
+These operations have corresponding asynchronous methods and real/complex
+CPU and CUDA implementations.
 CSR matrices use canonical, sorted, unique column indices within each row.
 Use `sparse.Host` to adapt a host CSR view or `sparse.NewDeviceCSR` to upload
 the structure and values; close device CSR storage when finished.
@@ -362,6 +387,30 @@ the structure and values; close device CSR storage when finished.
 These are functional reference kernels, not tiled vendor BLAS implementations.
 Higher-level factorizations, iterative solvers and automatic kernel fusion
 are outside this layer.
+
+### Additional numerical operations
+
+The expanded operation packages support a larger set of device-resident
+numerical pipelines. For example, with distinct scalar views `aa` and `bb`,
+the coefficient and vector update can remain on the device:
+
+~~~go
+ops := vector.Float64()
+check(ops.DotAsync(ctx, s, r, r, aa.Vector()))
+check(ops.DotAsync(ctx, s, p, ap, bb.Vector()))
+check(scalar.Float64().DivAsync(ctx, s, aa, bb))
+check(ops.AXPYByScalarAsync(ctx, s, x, p, aa.Vector()))
+check(s.Synchronize(ctx))
+~~~
+
+In-place scalar arithmetic updates the first operand. Real transforms accept
+an explicit destination and source, including exact aliasing. Indexed
+gather/scatter and CSR triangular solves return a checked synchronous result;
+they report invalid indices or singular non-unit diagonals before modifying
+the output. Batched APIs submit items in order; they are reference compositions,
+not yet a single native batched kernel. COO/CSR/CSC structure construction
+is host-side; uploads remain explicit. See [numerical capabilities](ops/README.md)
+for full contracts and backend coverage.
 
 ### Prepared operations and repeated execution
 
@@ -550,7 +599,16 @@ additional operations and sizes beyond the selected cases reported here.
 
 ## Build and test
 
-From the repository root:
+The repository-wide [test runner](../scripts/README.md) supports
+package-scoped validation as well as dedicated CUDA checks:
+
+~~~bash
+python3 scripts/test.py all --package ./compute/...
+python3 scripts/test.py cuda cuda-jit generator
+python3 scripts/test.py benchmark --package ./compute/backend/cuda --benchmark-require-gpu
+~~~
+
+From the repository root, the equivalent individual Go commands are:
 
 ~~~bash
 # Unit and integration tests.
@@ -563,7 +621,7 @@ go test -race ./...
 CGO_ENABLED=0 go test ./...
 
 # Explicit real-GPU checks, including PTX module loading and optional graph capture.
-CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_GRAPH=1 CUDA_CACHE_DISABLE=1 go test -count=1 ./compute/backend/cuda
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_GRAPH=1 CUDA_REQUIRE_NUMERICAL_PTX=1 CUDA_CACHE_DISABLE=1 go test -count=1 ./compute/backend/cuda
 ~~~
 
 Read more about [backend contracts](backend/README.md),

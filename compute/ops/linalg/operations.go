@@ -16,6 +16,7 @@ type GEMMKernel[T vector.Number] func(context.Context, compute.KernelContext, vi
 type GERKernel[T vector.Number] func(context.Context, compute.KernelContext, view.Matrix[T], view.Vector[T], view.Vector[T], T) error
 
 type Operations[T vector.Number] struct {
+	Level3Operations[T]
 	TRSVOp, TRSVAsyncOp dispatch.Operation[TRSVKernel[T]]
 	TRSMOp, TRSMAsyncOp dispatch.Operation[TRSMKernel[T]]
 	GEMVOp, GEMVAsyncOp dispatch.Operation[GEMVKernel[T]]
@@ -25,7 +26,8 @@ type Operations[T vector.Number] struct {
 
 func define[T vector.Number](suffix string) Operations[T] {
 	return Operations[T]{
-		TRSVOp: dispatch.Define[TRSVKernel[T]]("linalg.trsv." + suffix), TRSVAsyncOp: dispatch.Define[TRSVKernel[T]]("linalg.trsv.async." + suffix),
+		Level3Operations: defineLevel3[T](suffix),
+		TRSVOp:           dispatch.Define[TRSVKernel[T]]("linalg.trsv." + suffix), TRSVAsyncOp: dispatch.Define[TRSVKernel[T]]("linalg.trsv.async." + suffix),
 		TRSMOp: dispatch.Define[TRSMKernel[T]]("linalg.trsm." + suffix), TRSMAsyncOp: dispatch.Define[TRSMKernel[T]]("linalg.trsm.async." + suffix),
 		GEMVOp: dispatch.Define[GEMVKernel[T]]("linalg.gemv." + suffix), GEMVAsyncOp: dispatch.Define[GEMVKernel[T]]("linalg.gemv.async." + suffix),
 		GEMMOp: dispatch.Define[GEMMKernel[T]]("linalg.gemm." + suffix), GEMMAsyncOp: dispatch.Define[GEMMKernel[T]]("linalg.gemm.async." + suffix),
