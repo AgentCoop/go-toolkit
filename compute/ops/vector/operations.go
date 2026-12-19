@@ -40,6 +40,8 @@ type (
 // Float64, Complex64 or Complex128 rather than defining them again.
 type Operations[T Number] struct {
 	BLASOperations[T]
+	LinearCombinationCheckedAsyncOp                                                                 dispatch.Operation[CheckedCombinationKernel[T]]
+	LinearCombinationOp, LinearCombinationAsyncOp                                                   dispatch.Operation[CombinationKernel[T]]
 	GatherOp, ScatterOp                                                                             dispatch.Operation[IndexedKernel[T]]
 	NormalizeOp, NormalizeAsyncOp                                                                   dispatch.Operation[NormalizeKernel[T]]
 	MinOp, MaxOp                                                                                    dispatch.Operation[ExtremaKernel[T]]
@@ -70,8 +72,11 @@ type Operations[T Number] struct {
 
 func newOperations[T Number](suffix string) Operations[T] {
 	return Operations[T]{
-		BLASOperations: defineBLAS[T](suffix),
-		GatherOp:       dispatch.Define[IndexedKernel[T]]("vector.gather." + suffix), ScatterOp: dispatch.Define[IndexedKernel[T]]("vector.scatter." + suffix),
+		BLASOperations:                  defineBLAS[T](suffix),
+		LinearCombinationCheckedAsyncOp: dispatch.Define[CheckedCombinationKernel[T]]("vector.linear_combination.checked.async." + suffix),
+		LinearCombinationOp:             dispatch.Define[CombinationKernel[T]]("vector.linear_combination." + suffix),
+		LinearCombinationAsyncOp:        dispatch.Define[CombinationKernel[T]]("vector.linear_combination.async." + suffix),
+		GatherOp:                        dispatch.Define[IndexedKernel[T]]("vector.gather." + suffix), ScatterOp: dispatch.Define[IndexedKernel[T]]("vector.scatter." + suffix),
 		NormalizeOp: dispatch.Define[NormalizeKernel[T]]("vector.normalize." + suffix), NormalizeAsyncOp: dispatch.Define[NormalizeKernel[T]]("vector.normalize.async." + suffix),
 		MinOp: dispatch.Define[ExtremaKernel[T]]("vector.min." + suffix), MaxOp: dispatch.Define[ExtremaKernel[T]]("vector.max." + suffix),
 		FillOp:               dispatch.Define[ScaleKernel[T]]("vector.fill." + suffix),

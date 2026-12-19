@@ -3,7 +3,18 @@
 All operation sets use typed dispatch and exact opened-device identity. Views
 borrow storage; native buffers must remain live until submitted work finishes.
 There are no automatic device changes or host/device operand transfers. A
-missing eligible kernel returns a dispatch error.
+missing eligible kernel returns an error matching `compute.ErrUnsupportedKernel`
+with `errors.Is`. This is the same sentinel as the provider-side
+`dispatch.ErrUnsupportedKernel`; numerical algorithms need not import dispatch.
+
+Use typed operation methods to check optional kernel eligibility (for example
+`reduction.Float64().SupportsWeightedErrorNorm(ctx, exec, a, b, res, atol, rtol)`)
+or prepare the actual operand bindings (for example `PrepareLinearCombination`).
+Support checks validate operand metadata without running numerical work.
+Only an unsupported capability or preparation miss may be used to select an
+explicit same-device composed alternative; do not retry failed executions.
+Operation tokens and raw registry resolution are intended for kernel providers
+and the operation implementations.
 
 ## Kernel classification
 

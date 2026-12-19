@@ -22,7 +22,7 @@ func submit[F any, T Number](ctx context.Context, s *compute.Stream, op dispatch
 	for _, x := range other {
 		operands = append(operands, vectorOperand(x))
 	}
-	fn, err := dispatch.ResolveVector(exec.Dispatcher(), op, exec.Device().Info(), exec.Options().Deterministic, operands...)
+	fn, err := compute.ResolveVector(exec, op, operands...)
 	if err != nil {
 		return err
 	}

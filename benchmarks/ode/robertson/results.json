@@ -1,0 +1,137 @@
+{
+  "timestamp_utc": "2026-12-20T11:23:59.811395+00:00",
+  "workload": {
+    "id": "robertson",
+    "title": "Robertson stiff kinetics",
+    "go_benchmark": "BenchmarkBackwardEulerRobertson",
+    "dtype": "float64",
+    "interval": [
+      0,
+      1.0
+    ],
+    "step": 0.03125,
+    "steps": 32,
+    "stages": null,
+    "sizes": [
+      3
+    ],
+    "max_absolute_error_tolerance": 0.0005,
+    "operator_assembly_in_timing": false,
+    "history": false,
+    "initial_upload_in_timing": false,
+    "final_download_in_timing": false,
+    "workspace_allocation_in_timing": true,
+    "finite_checks": true,
+    "torch_mode": "eager inference_mode",
+    "async_compute": "not supported for implicit integration",
+    "method": "Backward Euler (fixed step), damped Newton",
+    "rhs": "Robertson three-species stiff kinetics",
+    "initial": [
+      1,
+      0,
+      0
+    ],
+    "rates": [
+      0.04,
+      10000.0,
+      30000000.0
+    ],
+    "reference": "independent RK4, 16384 fine steps",
+    "abs_tol": 1e-12,
+    "rel_tol": 1e-08,
+    "newton_weighted_residual_tol": 0.01,
+    "jacobian": "analytic",
+    "mass_tolerance": 1e-08
+  },
+  "platform": "Linux-7.2.15+kali-amd64-x86_64-with-glibc2.43",
+  "cpu": "AMD Ryzen 7 8700F 8-Core Processor",
+  "cpu_threads": 16,
+  "gpu": {
+    "name": "Quadro P2000",
+    "compute_capability": "6.1",
+    "torch_cuda_arches": [
+      "sm_50",
+      "sm_60",
+      "sm_70",
+      "sm_75",
+      "sm_80",
+      "sm_86",
+      "sm_37",
+      "sm_90"
+    ],
+    "driver": "580.196.11"
+  },
+  "go": "go version go1.24.0 linux/amd64",
+  "python": "3.12.9",
+  "torch": "2.7.1+cu118",
+  "torch_cuda_build": "11.8",
+  "rounds": 3,
+  "seconds_per_round_min": 0.15,
+  "results": [
+    {
+      "size": 3,
+      "backend": "Native",
+      "label": "Native Go",
+      "samples_ms": [
+        0.014939,
+        0.014945,
+        0.014994
+      ],
+      "median_ms": 0.014945,
+      "min_ms": 0.014939,
+      "max_ms": 0.014994
+    },
+    {
+      "size": 3,
+      "backend": "ComputeCPU",
+      "label": "Compute CPU",
+      "samples_ms": [
+        2.189023,
+        2.238606,
+        2.243163
+      ],
+      "median_ms": 2.238606,
+      "min_ms": 2.189023,
+      "max_ms": 2.243163
+    },
+    {
+      "size": 3,
+      "backend": "CUDA",
+      "label": "Compute NVIDIA",
+      "samples_ms": [
+        41.440537,
+        40.783116,
+        42.074342
+      ],
+      "median_ms": 41.440537,
+      "min_ms": 40.783116,
+      "max_ms": 42.074342
+    },
+    {
+      "size": 3,
+      "backend": "TorchCPU",
+      "label": "PyTorch CPU",
+      "samples_ms": [
+        7.802698599999999,
+        7.1880388095238095,
+        6.422741125
+      ],
+      "median_ms": 7.1880388095238095,
+      "min_ms": 6.422741125,
+      "max_ms": 7.802698599999999
+    },
+    {
+      "size": 3,
+      "backend": "TorchCUDA",
+      "label": "PyTorch NVIDIA",
+      "samples_ms": [
+        38.06564875,
+        33.479785,
+        34.6798716
+      ],
+      "median_ms": 34.6798716,
+      "min_ms": 33.479785,
+      "max_ms": 38.06564875
+    }
+  ]
+}

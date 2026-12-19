@@ -93,6 +93,9 @@ func kernels(workers int, simd bool) backend.KernelProviderFunc {
 
 func registerVector[T vector.Number](r *dispatch.Registry, o vector.Operations[T], workers int, simd bool) error {
 	key := dispatch.Key{Device: device.KindCPU, DType: view.DTypeOf[T](), Layout: descriptor.Strided}
+	if err := registerCombination(r, o, key, workers); err != nil {
+		return err
+	}
 	axpyFn := vector.AXPYKernel[T](func(ctx context.Context, call compute.KernelContext, y, x view.Vector[T], alpha T) error {
 		return axpy(ctx, call, y, x, alpha, workers)
 	})

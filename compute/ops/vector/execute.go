@@ -65,9 +65,8 @@ func execute[F, R any, T Number](ctx context.Context, exec *compute.Execution, o
 	for _, x := range other {
 		operands = append(operands, vectorOperand(x))
 	}
-	info := exec.Device().Info()
 	err := exec.Run(ctx, func(c context.Context, k compute.KernelContext) error {
-		fn, err := dispatch.ResolveVector(exec.Dispatcher(), op, info, exec.Options().Deterministic, operands...)
+		fn, err := compute.ResolveVector(exec, op, operands...)
 		if err != nil {
 			return err
 		}

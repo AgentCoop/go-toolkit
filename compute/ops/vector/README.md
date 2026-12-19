@@ -177,3 +177,15 @@ itself for finite inputs. Zero vectors are unchanged. NaN propagates and
 infinite entries follow division by infinity. CPU supports real and complex;
 CUDA real kernels require the numerical PTX module; complex Gather, Scatter
 and Normalize are not yet registered.
+
+### Validated linear combinations
+
+LinearCombinationCheckedAsync combines up to MaxCombinationTerms weighted vectors
+and clears a resident int64 predicate if any output is nonfinite. Initialize
+that predicate to one before submission, and observe it only after stream
+completion. The predicate is sticky across operations; successful combinations
+never overwrite a previously cleared flag. Zero coefficients still skip their
+inputs, exact data aliases are permitted and partial overlap is rejected. The
+predicate may not alias any data operand. CPU uses specialized contiguous loops
+and cache-local validation; CUDA validates in the arithmetic kernel and clears
+the flag with an atomic update per failing block.

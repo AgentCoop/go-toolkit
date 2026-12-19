@@ -1,80 +1,56 @@
-# Cross-language ODE backend benchmark
+# ODE benchmarks
 
-Run the benchmark from the repository root using a Python environment with
-PyTorch installed. The runner invokes the Go benchmark and implements the
-same fixed-step Dormand–Prince RK45 tableau using eager PyTorch tensor
-operators. Both CPU and NVIDIA GPU PyTorch are included when available.
+The cross-language runner compares native Go, strict and asynchronous
+Compute CPU/CUDA, and eager PyTorch CPU/CUDA on the same numerical problem.
+Each workload has its own directory, specification and measured reports.
 
-```sh
-python scripts/benchmark_ode.py --rounds 3 --seconds 0.15 --require-cuda
-```
+| Workload | Main numerical capability | Status |
+| --- | --- | --- |
+| [Exponential](exponential/) | Independent scalar ODEs; dispatch overhead | Implemented |
+| [Heat diffusion](heat_diffusion/) | Coupled ODEs; sparse matrix-vector multiplication | Implemented (default) |
+| [Lorenz](lorenz/) | Nonlinear chaotic systems | Implemented |
+| [Reaction diffusion](reaction_diffusion/) | Nonlinear spatially coupled systems | Implemented |
+| [N-body](nbody/) | Pairwise forces and reductions | Implemented |
+| [Robertson](robertson/) | Stiff kinetics and implicit integration | Implemented |
 
-The runner writes:
+Run from the repository root with a Python environment containing PyTorch:
 
-- results.json — hardware/software metadata, configuration, per-round
-  timings, medians and ranges.
-- results.svg — logarithmic timing chart and a numerical median table.
+    python scripts/benchmark_ode.py --workload heat_diffusion --rounds 3 --seconds 0.15 --require-cuda
+    python scripts/benchmark_ode.py --workload exponential --rounds 3 --seconds 0.15 --require-cuda
+    python scripts/benchmark_ode.py --workload lorenz --require-cuda
+    python scripts/benchmark_ode.py --workload reaction_diffusion --require-cuda
+    python scripts/benchmark_ode.py --workload nbody --require-cuda
+    python scripts/benchmark_ode.py --workload robertson --require-cuda
 
-Use --output-dir to save runs in another directory. Use --threads to set the
-same GOMAXPROCS and PyTorch intra-op thread count; the default is the number
-of CPUs available to the process. The default makes no claim that both
-runtimes schedule their CPU kernels identically.
+To run the entire suite sequentially:
 
-## Measured snapshot
+    python scripts/benchmark_ode.py --workload all --require-cuda
 
-The included [raw results](results.json) and chart were generated on the
-Ryzen 7 8700F / Quadro P2000 workstation. The numbers are a measured snapshot,
-not performance guarantees for other machines.
+The runner defaults to heat_diffusion and stores results.json and results.svg
+under benchmarks/ode/<workload>/. --output-dir overrides that location;
+for --workload all it is a parent directory.
+--threads configures GOMAXPROCS and PyTorch intra-op thread count; the default
+is the CPU affinity count. --require-cuda requires actual GPU execution on
+both Go and PyTorch. Omit it for CPU-only runs. The runner does not fabricate
+missing measurements.
 
-![RK45 backend benchmark, logarithmic time scale](results.svg)
+The first five workloads use float64 fixed-step Dormand–Prince RK45 with
+eight steps. Robertson uses 32 fixed backward-Euler steps with damped Newton
+and an analytic Jacobian. Since the current implicit solver is synchronous,
+Robertson has five backend series instead of seven. Workload-specific state
+dimensions, timestep, operator and reference are documented separately.
+The timing includes solve workspace
+allocation, all numerical stages, validation, synchronization and cleanup.
+Problem assembly, RHS-specific scratch allocation, input/operator upload,
+initialization warm-up, reference construction and final readback are outside
+the measured interval. There is no accepted-state history.
 
-## Workload
+For the explicit workloads, strict compute and PyTorch execute the full
+tableau; async compute uses
+stream-ordered validation and FSAL reuse. Comparisons are of complete solves,
+not equal launch counts or individual kernel throughput. Performance depends
+on the workload, method and hardware.
 
-| Parameter | Value |
-| --- | --- |
-| Problem | y'=y, every state component initially 1 |
-| Integrator | Fixed-step Dormand–Prince RK45, high-order formula |
-| Precision | float64 |
-| Duration and step | 0 to 1, h=0.125 (eight steps) |
-| State counts | 4, 4096, 65536 |
-| Backends | Native Go, Compute CPU, Compute NVIDIA, PyTorch CPU, PyTorch NVIDIA |
-| PyTorch execution | Eager, inference_mode; no autograd, compilation or torchdiffeq |
-| Correctness | Warm-up solution checked against exp(1) |
-
-Time is elapsed wall-clock time per complete solve including workspace
-allocation, initialization, all integration stages, finite-value checks,
-scalar synchronizations and workspace cleanup. Initial input upload,
-module/library warm-up and final download are excluded. Results are
-device-resident on the GPU; the benchmark does not include accepted-step
-history. Each backend uses its normal memory allocator; the CUDA caches
-are warmed outside the timed interval. The PyTorch implementation performs
-one infinity-norm scalar check per input and derivative, as does the
-compute-backed solver, ensuring checks are not optimized away for one side.
-
-This is a fixed-step solver/dispatch overhead benchmark, not a general
-comparison of the frameworks' tensor throughput. Faster results for
-larger state counts are workload- and hardware-specific. Do not treat
-these measurements as performance of cuBLAS, TorchScript, torch.compile,
-torchdiffeq, or a full circuit simulator. For kernel throughput, use
-separate BLAS benchmarks.
-
-## PyTorch on older NVIDIA GPUs
-
-Use a wheel that supports the target GPU's compute capability. For the
-Quadro P2000 (Pascal), a Python 3.12 environment with the pinned CUDA 11.8
-PyTorch 2.7.1 build is used for this benchmark snapshot. On newer hardware
-another compatible build may be preferable. The runner performs an actual
-GPU smoke operation, and --require-cuda refuses incomplete CUDA comparisons.
-
-Example isolated environment (does not modify the system Python):
-
-```sh
-python3.12 -m venv --without-pip ~/.cache/go-toolkit/ode-torch-cu118
-python3 -m pip --python ~/.cache/go-toolkit/ode-torch-cu118/bin/python \
-    install --index-url https://download.pytorch.org/whl/cu118 'torch==2.7.1+cu118'
-~/.cache/go-toolkit/ode-torch-cu118/bin/python scripts/benchmark_ode.py \
-    --rounds 3 --seconds 0.15 --require-cuda
-```
-
-For a CPU-only environment, install a compatible CPU PyTorch build and omit
---require-cuda. The report never fabricates absent backend measurements.
+The existing Quadro P2000 environment and setup instructions are described
+in [exponential](exponential/#pytorch-on-older-nvidia-gpus). Measured snapshots
+and specifications are available in each workload directory.

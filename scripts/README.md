@@ -219,11 +219,16 @@ These tests mock process execution and require neither Go nor CUDA.
 ## Cross-language ODE benchmark
 
 Use [benchmark_ode.py](benchmark_ode.py) from a PyTorch environment to run the
-native Go, compute CPU, compute NVIDIA and eager PyTorch RK45 workloads.
+native Go, synchronous and asynchronous compute CPU/CUDA, and eager PyTorch
+ODE workloads. Choose heat_diffusion (default), exponential, lorenz,
+reaction_diffusion, nbody, robertson, or all with --workload. Robertson uses backward Euler;
+the other workloads use RK45.
 See [benchmark methodology and setup](../benchmarks/ode/README.md). Run
 
 ```sh
-python scripts/benchmark_ode.py --rounds 3 --seconds 0.15 --require-cuda
+python scripts/benchmark_ode.py --workload heat_diffusion --rounds 3 --seconds 0.15 --require-cuda
 ```
 
-The runner creates a JSON report and a logarithmic SVG latency chart.
+The runner creates a JSON report and a logarithmic SVG latency chart in
+benchmarks/ode/<workload>/. Use --output-dir for another location (a parent
+directory for --workload all).

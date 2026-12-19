@@ -2,7 +2,7 @@
 
 The native [ode package](../README.md) remains available without importing
 the compute runtime. This package provides the second implementation,
-using the same method coefficients, Runge–Kutta traversal, implicit
+using the same method coefficients, explicit integration formulas, implicit
 residual formulas, adaptive driver and damped Newton control flow.
 
 | Execution mode | State representation | Linear solver |
@@ -18,10 +18,18 @@ the appropriate backend and kernel provider before creating the execution.
 
 ## Solve on a selected device
 
-The problem's input and output are borrowed compute views; the RHS and
+The problem's input and output are borrowed compute views; the synchronous RHS and
 optional Jacobian callback must finish all work before returning. Do not
 retain or mutate read-only input views. No automatic change of backend is
 performed on missing kernels or numerical failure.
+
+Synchronous integration uses typed operations for capability discovery and
+preparation; it does not depend on the dispatch registry. Optional fused
+weighted norms and finite predicates fall back to composed same-device
+operations when no eligible kernel exists. Linear combinations are prepared
+for their actual operand bindings and term count; both successful preparations
+and unsupported bindings are cached for the solve. Kernel execution errors
+are propagated rather than retried.
 
 ```go
 package main
@@ -88,6 +96,47 @@ representable differences and columns on the same device. Newton assembles
 I - gamma*theta*df/dy and uses lapack.GESV. A LAPACK singularity is mapped to
 the native solver's retryable numerical error.
 
+## Asynchronous explicit methods
+
+For a deterministic, side-effect-free device RHS, specify AsyncRHS instead of
+RHS. It receives the solver's stream and must enqueue all operations on that
+stream. It must completely write dy, tolerate nonfinite trial inputs without
+unsafe accesses, and must not read pending data from the host, synchronize,
+retain borrowed views, or use another queue. Use RHS for callbacks that need
+strict pre-callback validation or have side effects.
+
+```go
+p := accelerated.Problem{
+    Start: 0, End: 1, Initial: initial,
+    AsyncRHS: func(ctx context.Context, s *compute.Stream, t float64,
+        y, dy view.Vector[float64]) error {
+        if err := ops.CopyAsync(ctx, s, dy, y); err != nil { return err }
+        return ops.ScaleAsync(ctx, s, dy, -2)
+    },
+}
+r, err := accelerated.Solve(ctx, exec, p,
+    ode.Options{Method: ode.RK45, Adaptive: true, FinalOnly: true})
+if r != nil { defer r.Close() }
+if err != nil { return err }
+```
+
+The solver queues an explicit RK trial on one stream. CUDA combines each
+stage and validates its output in one launch. The predicate is sticky across
+stage launches; independent RHS predicates detect nonfinite or unwritten
+derivatives (buffers are still initialized to NaN). The predicates are
+read together after the trial. A failed trial never replaces the accepted
+state; submitted work is drained before any buffers are released.
+
+RK23 and RK45 reuse the last stage state as the endpoint and the endpoint
+derivative as the first stage of the next accepted step (FSAL). Rejected
+trials do not publish their derivative. FunctionEvaluations counts actual
+callback invocations. Adaptive methods still use the host controller and
+weighted infinity norm. Implicit methods require the synchronous RHS.
+
+This path requires stream-aware combination, validated combination, fill
+and finite-reduction kernels. There is no cross-device or silent synchronous
+fallback for an unsupported stream provider.
+
 ## Storage, history and lifecycle
 
 - Solve copies Initial into an internal contiguous state. Input may be a
@@ -113,8 +162,9 @@ the native solver's retryable numerical error.
   downloaded into independent host States snapshots, with matching Times.
   Options.Observe is also a host observer and requests a snapshot even
   when FinalOnly is true. This is intentionally more expensive on CUDA.
-- The current implementation is synchronous. Device launches and scalar
-  checks are not yet fused into stream/graph pipelines.
+- RHS uses strict synchronous validation. AsyncRHS batches the explicit trial
+  with deferred validation; the owner still waits before an accepted state
+  is observed. Native CUDA graph capture is not used by the ODE solver.
 
 ## Hybrid LAPACK mode
 
@@ -148,7 +198,7 @@ CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 \
     go test -count=1 ./algo/numeric/ode/accelerated
 go test -race ./algo/numeric/...
 go test ./algo/numeric/ode/accelerated -run '^$' \
-    -bench '^BenchmarkRK45Backends$' -benchmem -benchtime=100ms
+    -bench '^Benchmark(RK45(Backends|HeatDiffusion|Lorenz|ReactionDiffusion|NBody)|BackwardEulerRobertson)$' -benchmem -benchtime=100ms
 ```
 
 Tests compare every fixed-step method and all supported adaptive methods
@@ -157,17 +207,23 @@ inputs, backward time, analytic and resident finite-difference Jacobians,
 stiff decay, failure rejection, cancellation, buffer ownership and the hybrid
 adapter.
 
-Benchmarks compare identical eight-step RK45 solves for 4, 4096 and 65536
-state components, including per-solve workspace construction and cleanup.
+Benchmarks compare identical eight-step RK45 solves for exponential growth
+and CSR heat diffusion (4, 4096 and 65536 state components), plus Lorenz, Gray–Scott and direct N-body systems of
+workload-specific sizes. Robertson compares a three-variable stiff problem
+using fixed-step backward Euler with an analytic Jacobian. Timings include
+per-solve workspace construction and cleanup.
 CUDA setup/upload and final data download are outside the timed interval;
-the solver's normal control reductions are included. Native Go has very
+the solver's normal control reductions are included. ComputeCPU and CUDA
+measure strict RHS; ComputeCPUAsync and CUDAAsync measure the opt-in stream
+contract with FSAL reuse for explicit methods. Robertson does not have
+asynchronous benchmark series. Native Go has very
 little dispatch cost for small systems. On larger problems compute may
 benefit from parallelism and residency, depending on the RHS and hardware.
 No universal size-based backend selection or speedup is promised.
 
 Both implicit implementations still assemble a dense Jacobian. Sparse
-factorization, asynchronous/fused integration stages, dense output, adaptive
-BDF2 and general DAE systems remain separate future work.
+factorization, native CUDA graph replay, full independent-system integration
+kernels, dense output, adaptive BDF2 and general DAE systems remain future work.
 
 For the cross-language PyTorch comparison and visual report, see
 [benchmarks/ode](../../../../benchmarks/ode/README.md).

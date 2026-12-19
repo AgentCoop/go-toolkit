@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1390" height="625" viewBox="0 0 1390 625" role="img" aria-labelledby="title description">
+<title id="title">RK45 backend benchmark · Lorenz system</title>
+<desc id="description">Median elapsed time per 8-step float64 RK45 solve by state size and backend, on a logarithmic time axis. Smaller is faster.</desc>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="system-ui, sans-serif" fill="#192434">
+<text x="45" y="46" font-size="27" font-weight="700">RK45 · Lorenz system</text>
+<text x="45" y="72" font-size="14" fill="#526177">8 fixed steps · float64 · median of 3 rounds · lower is faster</text>
+<text x="45" y="94" font-size="12" fill="#526177">AMD Ryzen 7 8700F 8-Core Processor · Quadro P2000 · PyTorch 2.7.1+cu118</text>
+<line x1="45" y1="117" x2="70" y2="117" stroke="#1677b8" stroke-width="3"/>
+<text x="77" y="121" font-size="12">Native Go</text>
+<line x1="235" y1="117" x2="260" y2="117" stroke="#7c3aed" stroke-width="3"/>
+<text x="267" y="121" font-size="12">Compute CPU</text>
+<line x1="425" y1="117" x2="450" y2="117" stroke="#16a34a" stroke-width="3"/>
+<text x="457" y="121" font-size="12">Compute NVIDIA</text>
+<line x1="615" y1="117" x2="640" y2="117" stroke="#a855f7" stroke-width="3"/>
+<text x="647" y="121" font-size="12">Compute CPU async</text>
+<line x1="805" y1="117" x2="830" y2="117" stroke="#0891b2" stroke-width="3"/>
+<text x="837" y="121" font-size="12">Compute CUDA async</text>
+<line x1="995" y1="117" x2="1020" y2="117" stroke="#ea580c" stroke-width="3"/>
+<text x="1027" y="121" font-size="12">PyTorch CPU</text>
+<line x1="1185" y1="117" x2="1210" y2="117" stroke="#be123c" stroke-width="3"/>
+<text x="1217" y="121" font-size="12">PyTorch NVIDIA</text>
+<line x1="100" y1="430.0" x2="1325" y2="430.0" stroke="#e1e6eb"/>
+<text x="90" y="434.0" font-size="12" text-anchor="end">0.001 ms</text>
+<line x1="100" y1="373.0" x2="1325" y2="373.0" stroke="#e1e6eb"/>
+<text x="90" y="377.0" font-size="12" text-anchor="end">0.01 ms</text>
+<line x1="100" y1="316.0" x2="1325" y2="316.0" stroke="#e1e6eb"/>
+<text x="90" y="320.0" font-size="12" text-anchor="end">0.1 ms</text>
+<line x1="100" y1="259.0" x2="1325" y2="259.0" stroke="#e1e6eb"/>
+<text x="90" y="263.0" font-size="12" text-anchor="end">1 ms</text>
+<line x1="100" y1="202.0" x2="1325" y2="202.0" stroke="#e1e6eb"/>
+<text x="90" y="206.0" font-size="12" text-anchor="end">10 ms</text>
+<line x1="100" y1="145.0" x2="1325" y2="145.0" stroke="#e1e6eb"/>
+<text x="90" y="149.0" font-size="12" text-anchor="end">100 ms</text>
+<text x="145.0" y="452" text-anchor="middle" font-size="13">1 trajectories (3)</text>
+<text x="712.5" y="452" text-anchor="middle" font-size="13">1,024 trajectories (3,072)</text>
+<text x="1280.0" y="452" text-anchor="middle" font-size="13">16,384 trajectories (49,152)</text>
+<text x="712.5" y="474" text-anchor="middle" font-size="12" fill="#526177">Number of state components</text>
+<polyline points="145.0,406.5 712.5,271.0 1280.0,201.5" fill="none" stroke="#1677b8" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="406.5" r="5" fill="#1677b8" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="271.0" r="5" fill="#1677b8" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="201.5" r="5" fill="#1677b8" stroke="white" stroke-width="1.5"/>
+<polyline points="145.0,281.8 712.5,231.1 1280.0,165.9" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="281.8" r="5" fill="#7c3aed" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="231.1" r="5" fill="#7c3aed" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="165.9" r="5" fill="#7c3aed" stroke="white" stroke-width="1.5"/>
+<polyline points="145.0,212.8 712.5,214.8 1280.0,201.7" fill="none" stroke="#16a34a" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="212.8" r="5" fill="#16a34a" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="214.8" r="5" fill="#16a34a" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="201.7" r="5" fill="#16a34a" stroke="white" stroke-width="1.5"/>
+<polyline points="145.0,277.9 712.5,231.6 1280.0,166.7" fill="none" stroke="#a855f7" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="277.9" r="5" fill="#a855f7" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="231.6" r="5" fill="#a855f7" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="166.7" r="5" fill="#a855f7" stroke="white" stroke-width="1.5"/>
+<polyline points="145.0,245.7 712.5,247.2 1280.0,224.9" fill="none" stroke="#0891b2" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="245.7" r="5" fill="#0891b2" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="247.2" r="5" fill="#0891b2" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="224.9" r="5" fill="#0891b2" stroke="white" stroke-width="1.5"/>
+<polyline points="145.0,257.7 712.5,242.7 1280.0,186.3" fill="none" stroke="#ea580c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="257.7" r="5" fill="#ea580c" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="242.7" r="5" fill="#ea580c" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="186.3" r="5" fill="#ea580c" stroke="white" stroke-width="1.5"/>
+<polyline points="145.0,220.4 712.5,218.4 1280.0,206.5" fill="none" stroke="#be123c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="145.0" cy="220.4" r="5" fill="#be123c" stroke="white" stroke-width="1.5"/>
+<circle cx="712.5" cy="218.4" r="5" fill="#be123c" stroke="white" stroke-width="1.5"/>
+<circle cx="1280.0" cy="206.5" r="5" fill="#be123c" stroke="white" stroke-width="1.5"/>
+<line x1="45" y1="490" x2="1345" y2="490" stroke="#d8dee8"/>
+<text x="45" y="510" font-size="13" font-weight="700">State count</text>
+<text x="200.0" y="510" text-anchor="middle" fill="#1677b8" font-size="12" font-weight="700">Native Go</text>
+<text x="365.7142857142857" y="510" text-anchor="middle" fill="#7c3aed" font-size="12" font-weight="700">Compute CPU</text>
+<text x="531.4285714285714" y="510" text-anchor="middle" fill="#16a34a" font-size="12" font-weight="700">Compute NVIDIA</text>
+<text x="697.1428571428571" y="510" text-anchor="middle" fill="#a855f7" font-size="12" font-weight="700">Compute CPU async</text>
+<text x="862.8571428571429" y="510" text-anchor="middle" fill="#0891b2" font-size="12" font-weight="700">Compute CUDA async</text>
+<text x="1028.5714285714284" y="510" text-anchor="middle" fill="#ea580c" font-size="12" font-weight="700">PyTorch CPU</text>
+<text x="1194.2857142857142" y="510" text-anchor="middle" fill="#be123c" font-size="12" font-weight="700">PyTorch NVIDIA</text>
+<text x="45" y="535" font-size="13" font-weight="600">3</text>
+<text x="200.0" y="535" text-anchor="middle" font-size="13">0.002586 ms</text>
+<text x="365.7142857142857" y="535" text-anchor="middle" font-size="13">0.3985 ms</text>
+<text x="531.4285714285714" y="535" text-anchor="middle" font-size="13">6.455 ms</text>
+<text x="697.1428571428571" y="535" text-anchor="middle" font-size="13">0.4651 ms</text>
+<text x="862.8571428571429" y="535" text-anchor="middle" font-size="13">1.709 ms</text>
+<text x="1028.5714285714284" y="535" text-anchor="middle" font-size="13">1.054 ms</text>
+<text x="1194.2857142857142" y="535" text-anchor="middle" font-size="13">4.758 ms</text>
+<text x="45" y="557" font-size="13" font-weight="600">3,072</text>
+<text x="200.0" y="557" text-anchor="middle" font-size="13">0.6168 ms</text>
+<text x="365.7142857142857" y="557" text-anchor="middle" font-size="13">3.081 ms</text>
+<text x="531.4285714285714" y="557" text-anchor="middle" font-size="13">5.97 ms</text>
+<text x="697.1428571428571" y="557" text-anchor="middle" font-size="13">3.02 ms</text>
+<text x="862.8571428571429" y="557" text-anchor="middle" font-size="13">1.612 ms</text>
+<text x="1028.5714285714284" y="557" text-anchor="middle" font-size="13">1.931 ms</text>
+<text x="1194.2857142857142" y="557" text-anchor="middle" font-size="13">5.158 ms</text>
+<text x="45" y="579" font-size="13" font-weight="600">49,152</text>
+<text x="200.0" y="579" text-anchor="middle" font-size="13">10.2 ms</text>
+<text x="365.7142857142857" y="579" text-anchor="middle" font-size="13">42.93 ms</text>
+<text x="531.4285714285714" y="579" text-anchor="middle" font-size="13">10.13 ms</text>
+<text x="697.1428571428571" y="579" text-anchor="middle" font-size="13">41.62 ms</text>
+<text x="862.8571428571429" y="579" text-anchor="middle" font-size="13">3.973 ms</text>
+<text x="1028.5714285714284" y="579" text-anchor="middle" font-size="13">18.82 ms</text>
+<text x="1194.2857142857142" y="579" text-anchor="middle" font-size="13">8.347 ms</text>
+<text x="45" y="608" font-size="11" fill="#526177">Log scale. Workspaces and finite checks included; input upload, warmup and final download excluded. Eager PyTorch, no autograd.</text>
+</g></svg>

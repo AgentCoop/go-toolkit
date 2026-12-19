@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"go-toolkit/compute"
+	"go-toolkit/compute/dispatch"
 	"go-toolkit/compute/ops/internal/execop"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
@@ -44,14 +45,22 @@ type StatKernel[T vector.Number] func(context.Context, compute.KernelContext, vi
 type CountKernel[T vector.Number] func(context.Context, compute.KernelContext, view.Vector[int64], view.Vector[T], CountKind) error
 type ExtremaKernel[T vector.Number] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[int64], view.Vector[T], bool) error
 type Core[T vector.Number] struct {
-	SumOp, ProductOp, MeanOp execop.Pair[ValueKernel[T]]
-	StatOp                   execop.Pair[StatKernel[T]]
-	CountOp                  execop.Pair[CountKernel[T]]
-	ExtremaOp                execop.Pair[ExtremaKernel[T]]
+	AllFiniteOp                               dispatch.Operation[AllFiniteKernel[T]]
+	AllFiniteIntoOp, AllFiniteAsyncOp         dispatch.Operation[AllFiniteIntoKernel[T]]
+	WeightedErrorOp                           dispatch.Operation[WeightedErrorKernel[T]]
+	WeightedErrorIntoOp, WeightedErrorAsyncOp dispatch.Operation[WeightedErrorIntoKernel[T]]
+	SumOp, ProductOp, MeanOp                  execop.Pair[ValueKernel[T]]
+	StatOp                                    execop.Pair[StatKernel[T]]
+	CountOp                                   execop.Pair[CountKernel[T]]
+	ExtremaOp                                 execop.Pair[ExtremaKernel[T]]
 }
 
 func core[T vector.Number](s string) Core[T] {
 	return Core[T]{
+		dispatch.Define[AllFiniteKernel[T]]("reduction.all_finite." + s),
+		dispatch.Define[AllFiniteIntoKernel[T]]("reduction.all_finite.into." + s), dispatch.Define[AllFiniteIntoKernel[T]]("reduction.all_finite.async." + s),
+		dispatch.Define[WeightedErrorKernel[T]]("reduction.weighted_error." + s),
+		dispatch.Define[WeightedErrorIntoKernel[T]]("reduction.weighted_error.into." + s), dispatch.Define[WeightedErrorIntoKernel[T]]("reduction.weighted_error.async." + s),
 		execop.DefinePair[ValueKernel[T]]("reduction.sum", s), execop.DefinePair[ValueKernel[T]]("reduction.product", s), execop.DefinePair[ValueKernel[T]]("reduction.mean", s),
 		execop.DefinePair[StatKernel[T]]("reduction.statistics", s), execop.DefinePair[CountKernel[T]]("reduction.count", s), execop.DefinePair[ExtremaKernel[T]]("reduction.extrema", s),
 	}

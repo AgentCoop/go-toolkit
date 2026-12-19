@@ -24,6 +24,9 @@
         "red_extrema_f64"
       ],
       "aggregate.norm": [
+        "fused_weighted_f32",
+        "fused_weighted_f64",
+        "fused_weighted_merge",
         "l1_asum_c128",
         "l1_asum_c64",
         "l1_asum_f32",
@@ -40,6 +43,11 @@
         "normalize_f64"
       ],
       "aggregate.other": [
+        "fused_finite_c128",
+        "fused_finite_c64",
+        "fused_finite_f32",
+        "fused_finite_f64",
+        "fused_finite_merge",
         "red_product_c128",
         "red_product_c64",
         "red_product_f32",
@@ -112,7 +120,11 @@
         "l1_scale_real_c128",
         "l1_scale_real_c64",
         "l1_scale_scalar_c128",
-        "l1_scale_scalar_c64"
+        "l1_scale_scalar_c64",
+        "linear_combination_c128",
+        "linear_combination_c64",
+        "linear_combination_f32",
+        "linear_combination_f64"
       ],
       "elementwise.logic": [
         "ew_compare_f32",
@@ -671,6 +683,12 @@
       "sub_f32",
       "sub_f64"
     ],
+    "elementwise/combination.cuh": [
+      "linear_combination_c128",
+      "linear_combination_c64",
+      "linear_combination_f32",
+      "linear_combination_f64"
+    ],
     "elementwise/extended.cuh": [
       "ew_arith_c128",
       "ew_arith_c64",
@@ -830,6 +848,16 @@
       "minimum_f32",
       "minimum_f64",
       "minimum_merge"
+    ],
+    "reduction/fused.cuh": [
+      "fused_finite_c128",
+      "fused_finite_c64",
+      "fused_finite_f32",
+      "fused_finite_f64",
+      "fused_finite_merge",
+      "fused_weighted_f32",
+      "fused_weighted_f64",
+      "fused_weighted_merge"
     ],
     "reduction/normalize.cuh": [
       "normalize_f32",

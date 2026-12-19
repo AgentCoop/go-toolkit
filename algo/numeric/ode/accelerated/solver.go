@@ -10,6 +10,7 @@ import (
 	"go-toolkit/algo/numeric/ode"
 	"go-toolkit/algo/numeric/ode/internal/scheme"
 	"go-toolkit/compute"
+	"go-toolkit/compute/ops/reduction"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
 )
@@ -18,6 +19,14 @@ import (
 // dy must be completely filled. Callbacks must finish their work before
 // returning and must not retain borrowed views.
 type RHSFunc func(ctx context.Context, e *compute.Execution, t float64, y, dy view.Vector[float64]) error
+
+// AsyncRHSFunc is a deterministic, side-effect-free device RHS. It must
+// enqueue all work on the supplied stream, fill dy completely, tolerate
+// nonfinite trial inputs without unsafe accesses, and not retain views.
+// Validation is deferred until the trial completes. FSAL methods may reuse
+// a derivative without calling the callback again. Do not mix synchronous
+// operations or direct host reads with queued accesses.
+type AsyncRHSFunc func(ctx context.Context, s *compute.Stream, t float64, y, dy view.Vector[float64]) error
 
 // JacobianFunc fills the dense row-major derivative df/dy, not the implicit
 // residual Jacobian. A nil callback selects resident finite differences.
@@ -31,6 +40,7 @@ type Problem struct {
 	Start, End float64
 	Initial    view.Vector[float64] // read-only, may have signed strides
 	RHS        RHSFunc
+	AsyncRHS   AsyncRHSFunc // alternative to RHS; explicit methods only
 	Jacobian   JacobianFunc
 	Observe    Observer // optional resident observer, including the initial state
 }
@@ -79,12 +89,12 @@ func (r *Result) Close() error {
 	return nil
 }
 
-// Solve uses synchronous compute primitives and a host step/Newton controller.
+// Solve uses synchronous or stream-ordered compute primitives and a host step/Newton controller.
 // Numerical work arrays remain on the device; reductions and LAPACK status
 // return scalar control data only. No fallback to a different device occurs.
 // On integration failure the caller owns the last accepted Result, if nonnil.
 func Solve(ctx context.Context, e *compute.Execution, p Problem, o Options) (r *Result, err error) {
-	if ctx == nil || e == nil || e.Device() == nil || p.RHS == nil || p.Initial.Len() == 0 || !scheme.Finite(p.Start) || !scheme.Finite(p.End) || !scheme.Finite(p.End-p.Start) {
+	if ctx == nil || e == nil || e.Device() == nil || (p.RHS == nil) == (p.AsyncRHS == nil) || p.Initial.Len() == 0 || !scheme.Finite(p.Start) || !scheme.Finite(p.End) || !scheme.Finite(p.End-p.Start) {
 		return nil, ode.ErrInvalidProblem
 	}
 	if err = p.Initial.ValidateFor(e); err != nil {
@@ -97,15 +107,32 @@ func Solve(ctx context.Context, e *compute.Execution, p Problem, o Options) (r *
 	if err != nil {
 		return nil, err
 	}
+	if spec.Table == nil && p.AsyncRHS != nil {
+		return nil, fmt.Errorf("%w: asynchronous RHS requires an explicit method", ode.ErrInvalidOptions)
+	}
 	if spec.Table == nil && o.Newton.LinearSolve != nil {
 		return nil, fmt.Errorf("%w: host linear solve is supported by ode.Solve, not the device solver", ode.ErrInvalidOptions)
 	}
-	q, err := vector.Float64().NormInf(ctx, e, p.Initial)
-	if err != nil {
-		return nil, err
-	}
-	if !scheme.Finite(q) {
-		return nil, ode.ErrInvalidProblem
+	finite, err := reduction.Float64().PrepareAllFinite(ctx, e, p.Initial)
+	if errors.Is(err, compute.ErrUnsupportedKernel) {
+		q, err := vector.Float64().NormInf(ctx, e, p.Initial)
+		if err != nil {
+			return nil, err
+		}
+		if !scheme.Finite(q) {
+			return nil, ode.ErrInvalidProblem
+		}
+	} else {
+		if err != nil {
+			return nil, err
+		}
+		ok, err := finite.Run(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, ode.ErrInvalidProblem
+		}
 	}
 	a := &arena{exec: e}
 	defer func() {
@@ -157,6 +184,10 @@ func Solve(ctx context.Context, e *compute.Execution, p Problem, o Options) (r *
 	if err != nil {
 		return r, err
 	}
+	if w.stream != nil {
+		// Drain all admitted work before the arena releases any operands.
+		defer func() { err = errors.Join(err, w.stream.Close()) }()
+	}
 	attempt := func(t, target, lastH float64) (float64, error) {
 		if o.Adaptive {
 			return w.adaptive(ctx, t, target, r.Y)
@@ -167,6 +198,12 @@ func Solve(ctx context.Context, e *compute.Execution, p Problem, o Options) (r *
 		// Rotate ownership rather than copy accepted data. Rejected trials cannot
 		// mutate the last accepted state, and BDF2 retains the preceding state.
 		w.previous, r.Y, w.next = r.Y, w.next, w.previous
+		if w.stream != nil && w.fsal && (!o.Adaptive || len(w.spec.Table.Low) > 0) {
+			// Only the derivative at an accepted endpoint may seed the next step.
+			last := len(w.k) - 1
+			w.k[0], w.k[last] = w.k[last], w.k[0]
+			w.reuseFirst = true
+		}
 		r.T = t
 		return record()
 	}

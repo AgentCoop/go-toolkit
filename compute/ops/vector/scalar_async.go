@@ -23,7 +23,7 @@ func validateScalar[T Number](exec *compute.Execution, v view.Vector[T]) error {
 
 func submitScalar[F any](ctx context.Context, s *compute.Stream, op dispatch.Operation[F], invoke func(context.Context, compute.KernelContext, F) error, operands ...dispatch.VectorOperand) error {
 	exec := s.Execution()
-	fn, err := dispatch.ResolveVector(exec.Dispatcher(), op, exec.Device().Info(), exec.Options().Deterministic, operands...)
+	fn, err := compute.ResolveVector(exec, op, operands...)
 	if err != nil {
 		return err
 	}

@@ -85,5 +85,5 @@ func vectorRequest(info device.Info, deterministic bool, operands []VectorOperan
 		metadata[2*i], metadata[2*i+1] = v.Length, v.Stride
 		ds[i] = descriptor.Descriptor{DType: v.DType, Layout: descriptor.Strided, Shape: metadata[2*i : 2*i+1 : 2*i+1], Strides: metadata[2*i+1 : 2*i+2 : 2*i+2]}
 	}
-	return &Request{Device: info, Operands: ds, Deterministic: deterministic}
+	return &Request{Device: info.Clone(), Operands: ds, Deterministic: deterministic}
 }

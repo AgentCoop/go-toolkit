@@ -197,6 +197,19 @@ static result launch_vector(uintptr_t ctx, uintptr_t fn,
     return finish(r);
 }
 
+typedef struct {
+    int64_t n; uint64_t y; int64_t ys,count;
+    uint64_t x[8]; int64_t strides[8]; double re[8],im[8]; uint64_t valid;
+} combination_params;
+static result launch_combination(uintptr_t ctx, uintptr_t fn, combination_params *p, uintptr_t queue) {
+    result r=p_CtxPush((context)ctx);if(r)return r;
+    void *args[]={p};
+    int64_t blocks=1+(p->n-1)/256;if(blocks>65535)blocks=65535;
+    r=p_Launch((function)fn,(unsigned int)blocks,1,1,256,1,1,0,(stream)queue,args,NULL);
+    if(!r&&!queue)r=p_CtxSync();
+    return finish(r);
+}
+
 static result launch_reduction(uintptr_t ctx, uintptr_t fn,
     int64_t n,uint64_t x,int64_t xs,uint64_t y,int64_t ys,uint64_t out,double scale,
     unsigned int blocks,uintptr_t queue) {
@@ -512,4 +525,15 @@ func (nativeDriver) launchGraph(ctx, g, q uintptr) error {
 }
 func (nativeDriver) destroyGraph(ctx, g uintptr) error {
 	return status("cuGraphExecDestroy", C.graph_destroy(C.uintptr_t(ctx), C.uintptr_t(g)))
+}
+
+func (nativeDriver) launchCombinationFunction(ctx, fn uintptr, name string, args combinationArgs) error {
+	p := C.combination_params{n: C.int64_t(args.n), y: C.uint64_t(args.y), ys: C.int64_t(args.ys), count: C.int64_t(args.count), valid: C.uint64_t(args.valid)}
+	for i := range args.x {
+		p.x[i] = C.uint64_t(args.x[i])
+		p.strides[i] = C.int64_t(args.strides[i])
+		p.re[i] = C.double(args.re[i])
+		p.im[i] = C.double(args.im[i])
+	}
+	return status("cuLaunchKernel "+name, C.launch_combination(C.uintptr_t(ctx), C.uintptr_t(fn), &p, C.uintptr_t(args.stream)))
 }

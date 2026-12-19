@@ -5,23 +5,39 @@ import (
 	"math"
 )
 
-// Explicit is a storage-independent RK tableau traversal. Kernel callbacks
-// operate on borrowed, disjoint work vectors. Accumulating increments before
-// adding y avoids losing the individual terms to rounding.
+// Explicit is the reference storage-independent RK traversal. The update
+// combines increments before adding the old state to preserve association.
 func Explicit[V any](ctx context.Context, tab *Tableau, t, t1 float64, y, out, stage V, k []V, estimateBuf V, estimate bool, zero func(context.Context, V) error, axpy func(context.Context, V, V, float64) error, eval func(context.Context, float64, V, V) error, check func(context.Context, V) error) error {
-	h := t1 - t
-	for i, c := range tab.C {
-		if err := zero(ctx, stage); err != nil {
-			return err
-		}
-		for j, a := range tab.A[i] {
-			if a != 0 {
-				if err := axpy(ctx, stage, k[j], h*a); err != nil {
-					return err
+	return ExplicitCombined(ctx, tab, t, t1, y, out, stage, k, estimateBuf, estimate,
+		func(c context.Context, d V, inputs []V, weights, subtract []float64, h float64, base V, addBase bool) error {
+			if err := zero(c, d); err != nil {
+				return err
+			}
+			for j, b := range weights {
+				if subtract != nil {
+					b -= subtract[j]
+				}
+				if b != 0 {
+					if err := axpy(c, d, inputs[j], h*b); err != nil {
+						return err
+					}
 				}
 			}
-		}
-		if err := axpy(ctx, stage, y, 1); err != nil {
+			if addBase {
+				return axpy(c, d, base, 1)
+			}
+			return nil
+		}, eval, check)
+}
+
+// ExplicitCombined shares the method traversal while allowing a backend to
+// fuse the ordered weighted sum (optionally with a base state).
+func ExplicitCombined[V any](ctx context.Context, tab *Tableau, t, t1 float64, y, out, stage V, k []V, estimateBuf V, estimate bool,
+	combine func(context.Context, V, []V, []float64, []float64, float64, V, bool) error,
+	eval func(context.Context, float64, V, V) error, check func(context.Context, V) error) error {
+	h := t1 - t
+	for i, c := range tab.C {
+		if err := combine(ctx, stage, k[:i], tab.A[i], nil, h, y, true); err != nil {
 			return err
 		}
 		ti := t + c*h
@@ -32,30 +48,12 @@ func Explicit[V any](ctx context.Context, tab *Tableau, t, t1 float64, y, out, s
 			return err
 		}
 	}
-	if err := zero(ctx, out); err != nil {
-		return err
-	}
-	for j, b := range tab.B {
-		if b != 0 {
-			if err := axpy(ctx, out, k[j], h*b); err != nil {
-				return err
-			}
-		}
-	}
-	if err := axpy(ctx, out, y, 1); err != nil {
+	if err := combine(ctx, out, k, tab.B, nil, h, y, true); err != nil {
 		return err
 	}
 	if estimate {
-		if err := zero(ctx, estimateBuf); err != nil {
+		if err := combine(ctx, estimateBuf, k, tab.B, tab.Low, h, y, false); err != nil {
 			return err
-		}
-		for j, b := range tab.B {
-			d := b - tab.Low[j]
-			if d != 0 {
-				if err := axpy(ctx, estimateBuf, k[j], h*d); err != nil {
-					return err
-				}
-			}
 		}
 	}
 	return check(ctx, out)

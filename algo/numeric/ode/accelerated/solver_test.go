@@ -3,7 +3,6 @@ package accelerated
 import (
 	"context"
 	"errors"
-	"fmt"
 	"math"
 	"os"
 	"slices"
@@ -393,72 +392,5 @@ func checkStiffAndOwnership(t *testing.T, e *compute.Execution, gpu bool) {
 		if m.DeviceInUse != baseline {
 			t.Fatalf("leaked device buffers: %d != %d", m.DeviceInUse, baseline)
 		}
-	}
-}
-
-// Benchmark identical fixed-step RK45 problems, including solver workspace
-// construction and cleanup. CUDA input upload is outside the timed interval;
-// the final device result is not downloaded.
-func BenchmarkRK45Backends(b *testing.B) {
-	ctx := context.Background()
-	for _, n := range []int{4, 4096, 65536} {
-		b.Run(fmt.Sprintf("N%d", n), func(b *testing.B) {
-			initial := make([]float64, n)
-			for i := range initial {
-				initial[i] = 1
-			}
-			o := ode.Options{Method: ode.RK45, Step: .125, FinalOnly: true}
-			b.Run("Native", func(b *testing.B) {
-				p := ode.Problem{Start: 0, End: 1, Initial: initial, RHS: func(_ context.Context, _ float64, y, d []float64) error { copy(d, y); return nil }}
-				warm, err := ode.Solve(ctx, p, o)
-				check(b, err)
-				for _, v := range warm.Y {
-					if math.Abs(v-math.E) > 5e-7 {
-						b.Fatalf("incorrect native result: %g", v)
-					}
-				}
-				b.ReportAllocs()
-				b.ResetTimer()
-				for i := 0; i < b.N; i++ {
-					_, err := ode.Solve(ctx, p, o)
-					check(b, err)
-				}
-			})
-			for _, gpu := range []bool{false, true} {
-				name := "ComputeCPU"
-				if gpu {
-					name = "CUDA"
-				}
-				b.Run(name, func(b *testing.B) {
-					e := open(b, gpu)
-					a := &arena{exec: e}
-					b.Cleanup(func() { check(b, a.closeExcept(nil)) })
-					v, err := allocVector[float64](ctx, a, n)
-					check(b, err)
-					check(b, write(ctx, v, initial))
-					p := Problem{Start: 0, End: 1, Initial: v, RHS: func(c context.Context, e *compute.Execution, _ float64, y, d vec) error {
-						return vector.Float64().Copy(c, e, d, y)
-					}}
-					// Warm module loading and allocation caches before the timer.
-					r, err := Solve(ctx, e, p, o)
-					check(b, err)
-					warm, err := r.Download(ctx)
-					check(b, err)
-					for _, v := range warm {
-						if math.Abs(v-math.E) > 5e-7 {
-							b.Fatalf("incorrect compute result: %g", v)
-						}
-					}
-					check(b, r.Close())
-					b.ReportAllocs()
-					b.ResetTimer()
-					for i := 0; i < b.N; i++ {
-						r, err := Solve(ctx, e, p, o)
-						check(b, err)
-						check(b, r.Close())
-					}
-				})
-			}
-		})
 	}
 }

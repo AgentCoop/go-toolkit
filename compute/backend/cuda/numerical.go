@@ -330,6 +330,16 @@ func registerSparseExtra[T realNumber](r *dispatch.Registry, o sparse.Operations
 func registerNumeric(r *dispatch.Registry) error {
 	for _, fn := range []func() error{
 		func() error { return registerMask(r) },
+		func() error { return registerCombination(r, vector.Float32(), "f32") },
+		func() error { return registerCombination(r, vector.Float64(), "f64") },
+		func() error { return registerCombination(r, vector.Complex64(), "c64") },
+		func() error { return registerCombination(r, vector.Complex128(), "c128") },
+		func() error { return registerFinite(r, reduction.Float32().Core, "f32") },
+		func() error { return registerFinite(r, reduction.Float64().Core, "f64") },
+		func() error { return registerFinite(r, reduction.Complex64().Core, "c64") },
+		func() error { return registerFinite(r, reduction.Complex128().Core, "c128") },
+		func() error { return registerWeighted(r, reduction.Float32().Core, "f32") },
+		func() error { return registerWeighted(r, reduction.Float64().Core, "f64") },
 		func() error { return registerScan(r, scan.Uint32(), "u32") },
 		func() error { return registerScan(r, scan.Uint64(), "u64") },
 		func() error { return registerCoreReduction(r, reduction.Float32().Core, "f32") },

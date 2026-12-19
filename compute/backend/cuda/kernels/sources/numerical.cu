@@ -10,6 +10,8 @@
 #include "sparse/diagonal.cuh"
 #include "sparse/triangular.cuh"
 #include "shared/blas_abi.cuh"
+#include "elementwise/combination.cuh"
+#include "reduction/fused.cuh"
 #include "blas/level1/dotpair.cuh"
 #include "elementwise/extended.cuh"
 #include "reduction/statistics.cuh"
