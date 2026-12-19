@@ -48,9 +48,9 @@ graph and geometry domains as needed.
 
 | Domain | Operations and stages | Sources under its directory | Native entries |
 | --- | --- | --- | ---: |
-| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, norms, IAMAX, rotations and mixed dot | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh`, `complete.cuh` | 72 |
+| `blas/level1` | COPY, SWAP, SCAL, AXPY, DOT, norms, IAMAX, rotations and mixed dot | `move.py`, `updates.py`, `dot.py`, `norms.py`, `dotpair.cuh`, `complete.cuh`, `rotations.cuh`, `complex_extensions.cuh` | 92 |
 | `blas/level2` | Full, banded and packed Level 2 routines and validation | `products.py`, `triangular.py`, `validation.py`, `structured.cuh` | 24 |
-| `blas/level3` | GEMM, SYMM, HEMM, SYRK, SYR2K, HERK, HER2K, TRMM, TRSM and validation | `gemm.py`, `products.cuh`, `solve.cuh`, `validation.cuh` | 42 |
+| `blas/level3` | GEMM, SYMM, HEMM, SYRK, SYR2K, HERK, HER2K, TRMM, TRSM and validation | `gemm.py`, `products.cuh`, `solve.cuh`, `validation.cuh` | 46 |
 | `lapack` | LU, Cholesky, triangular inverse, QR/LQ, pivoted QR, least squares, Hermitian eigenproblem, SVD | `direct.cuh`, `householder.cuh`, `spectral.cuh` | 81 |
 | `sparse` | SpMV, SpMM, CSR diagonal, sparse triangular solve | `products.py`, `diagonal.cuh`, `triangular.cuh` | 8 |
 | `elementwise` | Arithmetic, math, predicates, masks, conditional selection | `arithmetic.py`, `math.cuh`, `extended.cuh` | 53 |
@@ -61,7 +61,7 @@ graph and geometry domains as needed.
 | `indexing` | Gather, Scatter | `gather_scatter.cuh` | 4 |
 | `convert` | FP32/FP64 conversion | `precision.cuh` | 2 |
 | `random` | Uniform, Normal | `distributions.cuh` | 4 |
-| **Total** | | | **354** |
+| **Total** | | | **378** |
 
 BLAS operations take ownership over more generic categories: DOT lives in
 Level 1 even though its pattern is aggregation, and TRSM belongs to Level 3
@@ -102,11 +102,11 @@ numerical domains. A single image can contain multiple domains.
 | `vector.ptx` | `sources/vector_module.py` | ISA 6.0 / SM 5.0 | 38 |
 | `reduction.ptx` | `sources/reduction_module.py` | ISA 6.0 / SM 5.0 | 19 |
 | `reduction_warp.ptx` | Same composition, warp variant | ISA 7.0 / SM 6.0 | 19 |
-| `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 278 |
+| `numerical.ptx` | `sources/numerical.cu` | ISA 8.8 / SM 5.0 | 302 |
 
-The 354 entries include 19 equivalent symbols across the two reduction
+The 378 entries include 19 equivalent symbols across the two reduction
 variants, as well as native implementation stages such as validation and
-merge kernels. There are 335 distinct symbols; previously supported symbols keep their launch ABI and compatibility requirements.
+merge kernels. There are 359 distinct symbols; previously supported symbols keep their launch ABI and compatibility requirements.
 
 ## Generation and testing
 

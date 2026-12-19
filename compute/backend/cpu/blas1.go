@@ -23,6 +23,9 @@ func blasAbs[T vector.Number](v T) float64 {
 	panic("invalid BLAS dtype")
 }
 func registerBLAS1[T vector.Number](r *dispatch.Registry, o vector.Operations[T], key dispatch.Key, workers int) error {
+	if err := registerResidentRotations(r, o, key, workers); err != nil {
+		return err
+	}
 	rotate := vector.RotationKernel[T](func(ctx context.Context, _ compute.KernelContext, x, y view.Vector[T], a, b, c, d T) error {
 		return elementwiseBlocks(ctx, x.Len(), workers, func(lo, hi int) {
 			for i := lo; i < hi; i++ {

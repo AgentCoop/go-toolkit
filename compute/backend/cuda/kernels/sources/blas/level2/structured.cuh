@@ -48,7 +48,8 @@ template<class T> __device__ void l2MV(BLAS_PARAMS){
             }
             for(I j=lo;j<hi;j++){T w;if(l2At(a,i,j,inner,xs,rs,br,bc,flags,w))sum=sum+w*v[j*cs];}
         }
-        T result=al*sum;
+        T result{};
+        if(!(al==T{})&&len)result=al*sum;
         if(!(be==T{}))result=result+be*dst[i*ys];
         dst[i*ys]=result;
     }

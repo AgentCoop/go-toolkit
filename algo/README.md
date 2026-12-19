@@ -1,6 +1,6 @@
 # Algorithms
 
-This directory is organized by problem domain. The catalog below is a roadmap, not a list of implemented packages. A directory containing only `.gitkeep` is reserved for a future implementation and is not an importable Go package. Remove the marker when real source is added.
+This directory is organized by problem domain. The catalog below records the implemented packages and remaining roadmap. A directory containing only `.gitkeep` is reserved for a future implementation and is not an importable Go package. Remove the marker when real source is added.
 
 ## Catalog
 
@@ -26,23 +26,24 @@ This directory is organized by problem domain. The catalog below is a roadmap, n
 | `text/distance` | Levenshtein, Damerau–Levenshtein, Hamming | Planned |
 | `text/similarity` | Jaro–Winkler, Jaccard, Sørensen–Dice | Planned |
 | `text/diff` | Myers, patience diff | Planned |
-| `numeric/linalg/direct` | Direct linear system solvers | Planned |
+| `numeric/linalg/direct` | Direct linear system solvers | Partial: dense pivoted solve |
 | `numeric/linalg/iterative` | CG, GMRES and other iterative linear system solvers | Planned |
 | `numeric/linalg/decomposition` | LU, QR, Cholesky, SVD | Planned |
 | `numeric/linalg/eigen` | Eigenvalue and eigenvector algorithms | Planned |
 | `numeric/linalg/preconditioner` | Preconditioning of linear systems | Planned |
 | `numeric/linalg/ordering` | AMD, COLAMD, block triangular form and symbolic sparse analysis | Planned |
 | `numeric/linalg/scaling` | Matrix equilibration and numerical scaling | Planned |
-| `numeric/nonlinear` | Nonlinear systems, Newton, damping, line search, continuation | Planned |
+| `numeric/nonlinear` | Nonlinear systems, Newton, damping, line search, continuation | Partial: damped Newton |
 | `numeric/roots` | Scalar root finding: bisection, Newton–Raphson, secant, Brent | Planned |
 | `numeric/integration` | Numerical quadrature | Planned |
-| `numeric/differentiation` | Finite differences, gradients and Jacobians | Planned |
+| `numeric/differentiation` | Finite differences, gradients and Jacobians | Partial: forward Jacobian |
 | `numeric/differentiation/autodiff` | Forward and reverse automatic differentiation | Planned |
 | `numeric/interpolation` | Linear, polynomial, spline and shape-preserving interpolation | Planned |
 | `numeric/approximation` | Least squares and polynomial approximation | Planned |
-| `numeric/ode` | Ordinary differential equation solvers | Planned |
+| [`numeric/ode`](numeric/ode/README.md) | Explicit / implicit ODE solvers, fixed and adaptive steps | Implemented |
+| [`numeric/ode/accelerated`](numeric/ode/accelerated/README.md) | Compute-backed CPU/CUDA ODE solvers and hybrid LAPACK adapter | Implemented |
 | `numeric/dae` | Implicit DAE solvers, backward Euler, trapezoidal and BDF | Planned |
-| `numeric/timestepping` | Prediction, local error estimates, adaptive step size and generic integration history | Planned |
+| `numeric/timestepping` | Prediction, local error estimates, adaptive step size and generic integration history | Partial: adaptive controller |
 | `numeric/polynomial` | Polynomial evaluation, arithmetic and roots | Planned |
 | `optimization/linear` | Linear programming | Planned |
 | `optimization/nonlinear` | Gradient, quasi-Newton and derivative-free optimization | Planned |
@@ -84,7 +85,10 @@ Use `numeric/roots` for scalar root finding, `numeric/nonlinear` for nonlinear
 systems, `optimization/nonlinear` for objective minimization, and
 `numeric/integration` for numerical quadrature rather than ODE/DAE solving.
 
-Initial implementation order: dense matrix storage and pivoted LU,
-Newton iteration and Jacobians, implicit DAE integration, adaptive stepping,
-then sparse matrix ordering and factorization. Circuit-specific semantics
+The ODE package now uses independent dense pivoted elimination, damped Newton,
+forward finite-difference Jacobians and an adaptive step controller. The
+compute-backed implementation shares the algorithms and executes numerical
+work through the registered compute CPU/CUDA device. Next
+steps are reusable factorization, implicit DAE integration and sparse matrix
+ordering and factorization. Circuit-specific semantics
 and state management remain in the consumer application.

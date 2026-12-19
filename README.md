@@ -9,6 +9,8 @@ on the Go standard library; the original tests use Testify.
 
 | Package | Purpose | Free-spice use |
 |---|---|---|
+| [`algo/numeric/ode`](algo/numeric/ode/README.md) | Explicit and implicit ODE integration, adaptive steps, stiff systems | Transient state evolution of ODE models |
+| [`algo/numeric/ode/accelerated`](algo/numeric/ode/accelerated/README.md) | Compute-backed CPU/CUDA ODE integration and hybrid LAPACK | Device-resident transient numerical work |
 | `algo/graphs/topsort` | Directed dependency graphs, topological order, cycle checks, weighted edges | Parameter/function/subcircuit dependency analysis |
 | `ds/heap` | Stable binary heap, indexed handles, updates and removal | Breakpoints, digital event scheduling, priority-based algorithms |
 | `ds/set` | Concurrent generic set | Dependency sets, deduplication, work tracking; use plain maps for local hot paths |
@@ -27,7 +29,7 @@ Graph snapshots are detached; weighted values and heap elements are shallow
 copies. Set algebra reads separate snapshots, not a simultaneous atomic
 snapshot of two sets. Set Acquire callbacks must not reenter the set.
 
-See [algo/README.md](algo/README.md) for the planned algorithm catalog and package organization. Reserved directories are not implemented packages.
+See [algo/README.md](algo/README.md) for the algorithm catalog and package organization. Reserved directories are not implemented packages.
 See [ds/matrix/README.md](ds/matrix/README.md) for the planned matrix storage formats.
 See [compute/README.md](compute/README.md) for the proposed hardware-independent execution backend.
 

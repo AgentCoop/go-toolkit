@@ -4,7 +4,28 @@ This package implements typed, device-independent dense matrix operations.
 The Level 3 API covers the nine classical BLAS matrix-matrix routine families;
 the API is Go-native rather than a binary-compatible Fortran or C BLAS interface.
 
-## Coverage
+## BLAS Level 2 coverage
+
+| Storage / operation | Public API |
+| --- | --- |
+| General dense and banded matrix-vector product | GEMV, GEMVEx, GBMV |
+| Symmetric dense, banded, packed product | SYMV, SBMV, SPMV |
+| Hermitian dense, banded, packed product | HEMV, HBMV, HPMV |
+| Triangular dense, banded, packed multiply | TRMV, TBMV, TPMV |
+| Triangular dense, banded, packed solve | TRSV, TRSVEx, TBSV, TPSV |
+| General rank-1 updates | GER, GERU, GERC |
+| Symmetric / Hermitian rank-1 and rank-2 | SYR, SYR2, HER, HER2 |
+| Packed rank-1 and rank-2 | SPR, SPR2, HPR, HPR2 |
+
+All have asynchronous counterparts. Band and packed formats use classical
+BLAS column indexing, over arbitrary legal strided views. The native CPU
+and CUDA numerical module support the applicable real and complex dtypes;
+basic real GEMV, GER and TRSV also have portable CUDA implementations.
+Zero coefficients avoid reading unused inputs in matrix products and rank
+updates; zero contraction dimensions scale the destination by beta even
+when alpha is nonfinite.
+
+## BLAS Level 3 coverage
 
 | Routine | Public API | Operation |
 | --- | --- | --- |
@@ -26,8 +47,8 @@ types, where they reduce to symmetric operations.
 
 The pre-existing `GEMM`, `SYRK`, and `TRSM` retain their signatures and
 semantics. `SYRK` updates the entire output, and `TRSM` solves a left-side
-system with unit scalar coefficient. Their real CUDA implementations
-remain on the older portable PTX module. Complex CUDA `GEMM` and `TRSM`
+system with unit scalar coefficient. Real CUDA TRSM and small legacy GEMM retain the portable PTX path; larger
+legacy GEMM can select the numerical tiled implementation. Complex CUDA `GEMM` and `TRSM`
 now use the numerical module; consequently the legacy full-output
 `SYRK` also works for complex CUDA matrices.
 
@@ -128,7 +149,8 @@ The public methods normalize transpose and right-side triangular options
 through strided views. A typed dispatch operation selects the registered
 backend kernel. Both backends implement the same numerical contract.
 
-CPU matrix products and rank updates partition independent output
+CPU GEMM accumulates blocks of up to 16 adjacent output columns, reusing
+A across those columns; products and rank updates partition independent output
 elements, and triangular operations partition independent right-hand sides
 when large enough to benefit from the worker policy. CUDA products and rank
 updates use grid-stride traversal; triangular multiply/solve uses one lane
@@ -136,10 +158,12 @@ per independent right-hand side. Triangular solve submits a diagonal
 validation entry followed by the solve in the same queue, and transfers
 only a four-byte status to the host. No matrix operand is copied implicitly.
 
-The CUDA numerical image includes 36 Level 3 mathematical entries plus
-four diagonal validation entries (one for each dtype). These kernels
-are functional reference implementations; GEMM is not tiled, and no
-Tensor Core or vendor BLAS acceleration is implied.
+The CUDA numerical image includes 40 Level 3 mathematical entries plus
+four diagonal validation entries (one for each dtype). GEMM selects a
+16×16 shared-memory tile when all three dimensions are at least 16,
+including for complex, transposed and signed-stride views. Smaller problems
+retain the simple reference path. These portable algorithms do not imply
+Tensor Core, vendor BLAS or architecture-specific peak performance.
 
 ## Verification
 

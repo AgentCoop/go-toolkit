@@ -321,22 +321,23 @@ can use additional streams where beneficial.
 
 | Capability | Native Go CPU | NVIDIA CUDA |
 | --- | --- | --- |
-| Arithmetic, AXPY/AXPBY, Scale, Fill, Copy, Swap | FP32, FP64, complex64/128 | FP32, FP64 |
-| Dot, DotConj, Sum, Norm1/2/Inf | Parallel, real and complex | Parallel, real |
+| Arithmetic, AXPY/AXPBY, Scale, Fill, Copy, Swap | FP32, FP64, complex64/128 | Real (portable), complex (numerical PTX) |
+| Dot, DotConj, Sum, Norm1/2/Inf | Parallel, real and complex | Real (portable), complex (numerical PTX) |
+| BLAS Level 1 rotations, ASUM, IAMAX, mixed dot and real scaling | Applicable real/complex dtypes | Same (numerical PTX) |
 | Min, Max, ArgMin, ArgMax | Real; synchronous | Real; synchronous |
-| Dense GEMV, GER, TRSV | Real and complex | Real |
+| BLAS Level 2 (dense, banded, packed) | Applicable real/complex dtypes | Same (numerical PTX; basic real routines also portable) |
 | BLAS Level 3 (GEMMEx, SYMM, HEMM, SYRKEx, SYR2K, HERK, HER2K, TRMM, TRSMEx) | Real and complex | Real and complex (numerical PTX) |
 | [LAPACK core](ops/lapack/README.md) (LU, Cholesky, QR/LQ, pivoted QR, least squares, Hermitian eigenproblem, SVD) | Real and complex | Real and complex (numerical PTX) |
 | Legacy GEMM, SYRK, TRSM | Real and complex | Real (portable), complex (numerical PTX) |
 | Canonical CSR SpMV, SpMM | Real and complex | Real; int32 structure |
-| Resident scalar arithmetic | Real and complex | Real |
+| Resident scalar arithmetic | Real and complex | Real (portable), complex (numerical PTX) |
 | Elementwise math, arithmetic, comparisons, predicates and masks | Real and complex (ordered math real only) | Same (numerical PTX) |
 | Resident reductions: sum/product/mean, statistics, counts, extrema | Real and complex (extrema/LogSumExp real only) | Same (numerical PTX) |
 | Prefix and segmented scans | Real, complex, signed/unsigned 32/64-bit integers | Same (numerical PTX) |
 | Stable sort/argsort | Real, signed/unsigned 32/64-bit integers | Same (numerical PTX) |
 | Gather, Scatter, Normalize | Real and complex | Real (numerical PTX) |
 | Fused DotPair; batched Dot and Norm2 | Real and complex | Real and complex (DotPair requires numerical PTX) |
-| Matrix Copy, Scale, Fill, TransposeCopy; batched GEMV | Real and complex | Real |
+| Matrix Copy, Scale, Fill, TransposeCopy; batched GEMV | Real and complex | Real (portable), complex (numerical PTX) |
 | Batched GEMM | Real and complex | Real (portable), complex (numerical PTX) |
 | COO to CSR, CSR to CSC | Host assembly | Explicit host assembly and upload |
 | Sparse value update, diagonal, sparse TRSV | Real and complex | Real (indexed update, diagonal, TRSV require numerical PTX) |

@@ -67,7 +67,10 @@ func registerLevel2[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 						}
 					}
 				}
-				out := alpha * sum
+				var out T
+				if alpha != 0 && x.Len() != 0 {
+					out = alpha * sum
+				}
 				if beta != 0 {
 					out += beta * y.At(i)
 				}

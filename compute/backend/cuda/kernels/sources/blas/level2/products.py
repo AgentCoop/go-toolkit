@@ -34,7 +34,9 @@ loop:
 """
     elif op == "ger":
         body = matrix_output(size)
-        body+=f"""    mul.lo.s64 %rd18,%rd14,%rd4;
+        body+=f"""    setp.eq.{dtype} %p,%a,{zero};
+    @%p bra next;
+    mul.lo.s64 %rd18,%rd14,%rd4;
     mul.lo.s64 %rd18,%rd18,{size};
     add.u64 %rd18,%rd18,%rd3;
     mul.lo.s64 %rd19,%rd16,%rd7;

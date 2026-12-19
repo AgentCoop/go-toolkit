@@ -56,6 +56,9 @@ func structuredAt[T vector.Number](a view.Matrix[T], i, j int, triangle linalg.T
 func registerLevel3[T vector.Number](r *dispatch.Registry, o linalg.Operations[T], key dispatch.Key, workers int) error {
 	product := func(structured, herm bool) linalg.Level3Kernel[T] {
 		return func(ctx context.Context, _ compute.KernelContext, c, a, b view.Matrix[T], alpha, beta T, p linalg.Level3Params) error {
+			if !structured {
+				return gemmBlocked(ctx, c, a, b, alpha, beta, p, workers)
+			}
 			inner := a.Cols()
 			if structured && p.Side == linalg.Right {
 				inner = b.Cols()
@@ -68,8 +71,6 @@ func registerLevel3[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 						var sum T
 						for k := 0; k < inner; k++ {
 							switch {
-							case !structured:
-								sum += matrixAt(a, i, k, p.ConjugateA) * matrixAt(b, k, j, p.ConjugateB)
 							case p.Side == linalg.Left:
 								sum += structuredAt(a, i, k, p.Triangle, herm) * b.At(k, j)
 							default:

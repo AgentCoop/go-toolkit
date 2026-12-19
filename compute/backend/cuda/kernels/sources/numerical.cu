@@ -21,6 +21,8 @@
 #include "lapack/spectral.cuh"
 #include "blas/level3/abi.cuh"
 #include "blas/level1/complete.cuh"
+#include "blas/level1/rotations.cuh"
+#include "blas/level1/complex_extensions.cuh"
 #include "blas/level2/structured.cuh"
 #include "blas/level3/triangular.cuh"
 #include "blas/level3/products.cuh"

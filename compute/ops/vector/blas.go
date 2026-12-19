@@ -5,6 +5,7 @@ import (
 	"errors"
 	"go-toolkit/compute"
 	"go-toolkit/compute/dispatch"
+	"go-toolkit/compute/ops/internal/execop"
 	"go-toolkit/compute/view"
 	"math"
 	"math/cmplx"
@@ -18,6 +19,8 @@ type DSDOTIntoKernel[T Number] func(context.Context, compute.KernelContext, view
 type SDSDOTIntoKernel[T Number] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T], view.Vector[float32], float32) error
 type MixedDotKernel[T Number] func(context.Context, compute.KernelContext, view.Vector[T], view.Vector[T]) (float64, error)
 type BLASOperations[T Number] struct {
+	ROTGIntoOp, ROTMGIntoOp       execop.Pair[RotationGeneratorKernel[T]]
+	ROTFromOp, ROTMFromOp         execop.Pair[ResidentRotationKernel[T]]
 	RealScaleOp, RealScaleAsyncOp dispatch.Operation[RealScaleKernel[T]]
 	DSDOTAsyncOp                  dispatch.Operation[DSDOTIntoKernel[T]]
 	SDSDOTAsyncOp                 dispatch.Operation[SDSDOTIntoKernel[T]]
@@ -32,6 +35,8 @@ type BLASOperations[T Number] struct {
 func defineBLAS[T Number](s string) BLASOperations[T] {
 	name := func(n string) string { return "vector." + n + "." + s }
 	return BLASOperations[T]{
+		ROTGIntoOp: execop.DefinePair[RotationGeneratorKernel[T]]("vector.rotg_into", s), ROTMGIntoOp: execop.DefinePair[RotationGeneratorKernel[T]]("vector.rotmg_into", s),
+		ROTFromOp: execop.DefinePair[ResidentRotationKernel[T]]("vector.rot_from", s), ROTMFromOp: execop.DefinePair[ResidentRotationKernel[T]]("vector.rotm_from", s),
 		RealScaleOp: dispatch.Define[RealScaleKernel[T]](name("scale_real")), RealScaleAsyncOp: dispatch.Define[RealScaleKernel[T]](name("scale_real.async")),
 		DSDOTAsyncOp: dispatch.Define[DSDOTIntoKernel[T]](name("dsdot.async")), SDSDOTAsyncOp: dispatch.Define[SDSDOTIntoKernel[T]](name("sdsdot.async")),
 		RotateOp: dispatch.Define[RotationKernel[T]](name("rotate")), RotateAsyncOp: dispatch.Define[RotationKernel[T]](name("rotate.async")),
@@ -68,6 +73,9 @@ func (o Operations[T]) IAMAXAsync(ctx context.Context, s *compute.Stream, x view
 	}
 	if out.Len() != 1 {
 		return ErrLengthMismatch
+	}
+	if out.Region().Overlaps(x.Region()) {
+		return ErrAliasing
 	}
 	return submitScalar(ctx, s, o.IAMAXAsyncOp, func(c context.Context, k compute.KernelContext, f IAMAXIntoKernel[T]) error { return f(c, k, x, out) }, vectorOperand(x), vectorOperand(out))
 }
@@ -348,6 +356,9 @@ func (o Operations[T]) DSDOTAsync(ctx context.Context, s *compute.Stream, x, y v
 	}
 	if err := validateScalar(e, out); err != nil {
 		return err
+	}
+	if out.Region().Overlaps(x.Region()) || out.Region().Overlaps(y.Region()) {
+		return ErrAliasing
 	}
 	return submitScalar(ctx, s, o.DSDOTAsyncOp, func(c context.Context, k compute.KernelContext, f DSDOTIntoKernel[T]) error {
 		return f(c, k, x, y, out)

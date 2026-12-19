@@ -23,7 +23,10 @@ func registerLinalg[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 						sum += ad[ao+i*rs+j*cs] * xd[xo+j*xs]
 					}
 				}
-				v := alpha * sum
+				var v T
+				if alpha != 0 && a.Cols() != 0 {
+					v = alpha * sum
+				}
 				if beta != 0 {
 					v += beta * yd[yo+i*ys]
 				}
@@ -37,26 +40,7 @@ func registerLinalg[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 		}
 	}
 	gemm := linalg.GEMMKernel[T](func(ctx context.Context, _ compute.KernelContext, c, a, b view.Matrix[T], alpha, beta T) error {
-		cd, co := c.HostStorage()
-		ad, ao := a.HostStorage()
-		bd, bo := b.HostStorage()
-		cr, cc, ar, ac, br, bc := c.RowStride(), c.ColStride(), a.RowStride(), a.ColStride(), b.RowStride(), b.ColStride()
-		return elementwiseBlocks(ctx, c.NumElements(), workers, func(lo, hi int) {
-			for z := lo; z < hi; z++ {
-				i, j := z/c.Cols(), z%c.Cols()
-				var sum T
-				if alpha != 0 {
-					for k := 0; k < a.Cols(); k++ {
-						sum += ad[ao+i*ar+k*ac] * bd[bo+k*br+j*bc]
-					}
-				}
-				v := alpha * sum
-				if beta != 0 {
-					v += beta * cd[co+i*cr+j*cc]
-				}
-				cd[co+i*cr+j*cc] = v
-			}
-		})
+		return gemmBlocked(ctx, c, a, b, alpha, beta, linalg.Level3Params{}, workers)
 	})
 	for _, op := range []dispatch.Operation[linalg.GEMMKernel[T]]{o.GEMMOp, o.GEMMAsyncOp} {
 		if err := register(r, op, key, gemm); err != nil {
@@ -64,6 +48,9 @@ func registerLinalg[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 		}
 	}
 	ger := linalg.GERKernel[T](func(ctx context.Context, _ compute.KernelContext, a view.Matrix[T], x, y view.Vector[T], alpha T) error {
+		if alpha == 0 {
+			return ctx.Err()
+		}
 		ad, ao := a.HostStorage()
 		xd, xo := x.HostStorage()
 		yd, yo := y.HostStorage()

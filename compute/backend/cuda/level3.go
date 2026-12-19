@@ -6,6 +6,7 @@ import (
 
 	"go-toolkit/compute"
 	"go-toolkit/compute/descriptor"
+	"go-toolkit/compute/device"
 	"go-toolkit/compute/dispatch"
 	"go-toolkit/compute/ops/linalg"
 	"go-toolkit/compute/ops/vector"
@@ -83,7 +84,11 @@ func level3Kernel[T vector.Number](name, suffix string) linalg.Level3Kernel[T] {
 		if name != "trmm" && name != "trsm" {
 			bindings = append(bindings, bindMatrix(b, auxSlot))
 		}
-		return runNumericalWithCheck(ctx, k, "l3_"+name+"_"+suffix, preflight, args, checked, bindings...)
+		entry := name
+		if name == "gemm" && c.Rows() >= 16 && c.Cols() >= 16 && a.Cols() >= 16 {
+			entry = "gemm_tiled"
+		}
+		return runNumericalWithCheck(ctx, k, "l3_"+entry+"_"+suffix, preflight, args, checked, bindings...)
 	}
 }
 
@@ -106,16 +111,30 @@ func registerLevel3[T vector.Number](r *dispatch.Registry, o linalg.Operations[T
 			return err
 		}
 	}
-	// Preserve the existing real-valued portable GEMM/TRSM registrations.
-	// Complex operands did not previously have CUDA kernels for those APIs.
-	if view.DTypeOf[T]().IsComplex() {
+	// Keep the portable real GEMM for small problems and older drivers.
+	{
 		fn := level3Kernel[T]("gemm", suffix)
 		gemm := linalg.GEMMKernel[T](func(c context.Context, k compute.KernelContext, out, a, b view.Matrix[T], alpha, beta T) error {
 			return fn(c, k, out, a, b, alpha, beta, linalg.Level3Params{})
 		})
-		if err := numericPair(r, key, o.GEMMOp, o.GEMMAsyncOp, gemm); err != nil {
-			return err
+		if view.DTypeOf[T]().IsComplex() {
+			if err := numericPair(r, key, o.GEMMOp, o.GEMMAsyncOp, gemm); err != nil {
+				return err
+			}
+		} else {
+			for _, op := range []dispatch.Operation[linalg.GEMMKernel[T]]{o.GEMMOp, o.GEMMAsyncOp} {
+				if err := dispatch.Register(r, op, key, dispatch.Candidate[linalg.GEMMKernel[T]]{
+					ID: "cuda-tiled-gemm", Driver: driverName, Requires: []device.Feature{numericalPTX}, Priority: 10, Deterministic: true, Kernel: gemm,
+					Supports: func(q dispatch.Request) bool {
+						return len(q.Operands) == 3 && len(q.Operands[0].Shape) == 2 && len(q.Operands[1].Shape) == 2 && q.Operands[0].Shape[0] >= 16 && q.Operands[0].Shape[1] >= 16 && q.Operands[1].Shape[1] >= 16
+					},
+				}); err != nil {
+					return err
+				}
+			}
 		}
+	}
+	if view.DTypeOf[T]().IsComplex() {
 		solve := level3Kernel[T]("trsm", suffix)
 		trsm := linalg.TRSMKernel[T](func(c context.Context, k compute.KernelContext, b, a view.Matrix[T], tri linalg.Triangle, unit bool) error {
 			p := linalg.Level3Params{Triangle: tri}

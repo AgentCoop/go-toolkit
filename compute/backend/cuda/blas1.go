@@ -74,6 +74,9 @@ func runBLASResult[T vector.Number](ctx context.Context, k compute.KernelContext
 func blasResultFloat(b []byte) float64 { return math.Float64frombits(binary.LittleEndian.Uint64(b)) }
 func registerBLAS1[T vector.Number](r *dispatch.Registry, o vector.Operations[T], suffix string) error {
 	key := numericKey[T](descriptor.Strided)
+	if err := registerResidentRotations(r, o, key, suffix); err != nil {
+		return err
+	}
 	rotate := vector.RotationKernel[T](func(ctx context.Context, k compute.KernelContext, x, y view.Vector[T], a, b, c, d T) error {
 		ar, _ := blasCoefficient(a)
 		br, bi := blasCoefficient(b)
@@ -143,6 +146,9 @@ func registerBLAS1[T vector.Number](r *dispatch.Registry, o vector.Operations[T]
 	}
 	if !view.DTypeOf[T]().IsComplex() {
 		return nil
+	}
+	if err := registerComplexBLASExtensions(r, o, key, suffix); err != nil {
+		return err
 	}
 	if err := numericPair(r, key, o.RealScaleOp, o.RealScaleAsyncOp, vector.RealScaleKernel[T](func(c context.Context, k compute.KernelContext, x view.Vector[T], a float64) error {
 		return runNumerical(c, k, "l1_scale_real_"+suffix, launchArgs{n: x.Len(), ys: x.Stride(), alpha: a}, nil, bindNumeric(x, outSlot))

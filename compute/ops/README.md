@@ -18,15 +18,16 @@ names remain unchanged.
 
 | Group | Functions | CPU | CUDA |
 | --- | --- | --- | --- |
-| scalar | Add, Sub, Mul, Div, Copy, Fill | Real/complex | Real |
+| scalar | Add, Sub, Mul, Div, Copy, Fill | Real/complex | Real, complex* |
 | scalar / elementwise | Abs, Sqrt, Exp, Log, Reciprocal, Pow, Clamp | Real | Real* |
+| BLAS | Classical Level 1, 2 and 3 families (including resident rotations) | Applicable real/complex dtypes | Applicable real/complex dtypes* |
 | vector | Gather, Scatter, Normalize | Real/complex | Real* |
 | reduction | DotPair, DotBatch, Norm2Batch | Real/complex | Real/complex (DotPair*) |
 | elementwise | Extended functions, arithmetic, predicates, masks, conditional selection | Real/complex (ordered functions real only) | Same* |
 | reduction | Sum, Product, Mean, statistics, counts, resident extrema | Real/complex (extrema and LogSumExp real only) | Same* |
 | scan | Inclusive/exclusive and segmented sum/product/min/max | FP32/64, C64/128, I32/64, U32/64 (min/max noncomplex) | Same* |
 | sorting | Stable Sort, Argsort | FP32/64, I32/64, U32/64 | Same* |
-| linalg | Copy, Scale, Fill, TransposeCopy, GEMVBatch | Real/complex | Real |
+| linalg | Copy, Scale, Fill, TransposeCopy, GEMVBatch | Real/complex | Real, complex* |
 | linalg | GEMMBatch | Real/complex | Real, complex* |
 | linalg | GEMMEx, SYMM, HEMM, SYRKEx, SYR2K, HERK, HER2K, TRMM, TRSMEx | Real/complex | Real/complex* |
 | lapack | LU, Cholesky, triangular inverse and solve, QR/LQ, pivoted QR | Real/complex | Real/complex* |

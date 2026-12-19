@@ -53,8 +53,12 @@ outer:
 """
     body += operation
     if accumulate:
+        dimension = "%rd9" if op == "gemm" else "%rd6"
         body+=f"""finish:
+    setp.eq.u64 %p,{dimension},0;
+    @%p bra accumulate_beta;
     mul.rn.{dtype} %sum,%sum,%a;
+accumulate_beta:
     setp.eq.{dtype} %p,%b,{zero};
     @%p bra store;
     ld.global.{dtype} %u,[%rd15];
@@ -63,6 +67,7 @@ outer:
 """
     body+=f"""store:
     st.global.{dtype} [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:

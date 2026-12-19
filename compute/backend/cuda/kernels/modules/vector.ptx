@@ -1105,7 +1105,10 @@ loop:
     add.u64 %rd17,%rd17,1;
     bra loop;
 finish:
+    setp.eq.u64 %p,%rd6,0;
+    @%p bra accumulate_beta;
     mul.rn.f32 %sum,%sum,%a;
+accumulate_beta:
     setp.eq.f32 %p,%b,0f00000000;
     @%p bra store;
     ld.global.f32 %u,[%rd15];
@@ -1113,6 +1116,7 @@ finish:
     add.rn.f32 %sum,%sum,%u;
 store:
     st.global.f32 [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:
@@ -1186,7 +1190,10 @@ loop:
     add.u64 %rd17,%rd17,1;
     bra loop;
 finish:
+    setp.eq.u64 %p,%rd9,0;
+    @%p bra accumulate_beta;
     mul.rn.f32 %sum,%sum,%a;
+accumulate_beta:
     setp.eq.f32 %p,%b,0f00000000;
     @%p bra store;
     ld.global.f32 %u,[%rd15];
@@ -1194,6 +1201,7 @@ finish:
     add.rn.f32 %sum,%sum,%u;
 store:
     st.global.f32 [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:
@@ -1243,6 +1251,8 @@ outer:
     add.s64 %rd15,%rd15,%rd18;
     mul.lo.s64 %rd15,%rd15,4;
     add.u64 %rd15,%rd1,%rd15;
+    setp.eq.f32 %p,%a,0f00000000;
+    @%p bra next;
     mul.lo.s64 %rd18,%rd14,%rd4;
     mul.lo.s64 %rd18,%rd18,4;
     add.u64 %rd18,%rd18,%rd3;
@@ -1258,6 +1268,7 @@ outer:
     bra store;
 store:
     st.global.f32 [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:
@@ -1325,7 +1336,10 @@ loop:
     add.u64 %rd17,%rd17,1;
     bra loop;
 finish:
+    setp.eq.u64 %p,%rd6,0;
+    @%p bra accumulate_beta;
     mul.rn.f64 %sum,%sum,%a;
+accumulate_beta:
     setp.eq.f64 %p,%b,0d0000000000000000;
     @%p bra store;
     ld.global.f64 %u,[%rd15];
@@ -1333,6 +1347,7 @@ finish:
     add.rn.f64 %sum,%sum,%u;
 store:
     st.global.f64 [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:
@@ -1406,7 +1421,10 @@ loop:
     add.u64 %rd17,%rd17,1;
     bra loop;
 finish:
+    setp.eq.u64 %p,%rd9,0;
+    @%p bra accumulate_beta;
     mul.rn.f64 %sum,%sum,%a;
+accumulate_beta:
     setp.eq.f64 %p,%b,0d0000000000000000;
     @%p bra store;
     ld.global.f64 %u,[%rd15];
@@ -1414,6 +1432,7 @@ finish:
     add.rn.f64 %sum,%sum,%u;
 store:
     st.global.f64 [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:
@@ -1463,6 +1482,8 @@ outer:
     add.s64 %rd15,%rd15,%rd18;
     mul.lo.s64 %rd15,%rd15,8;
     add.u64 %rd15,%rd1,%rd15;
+    setp.eq.f64 %p,%a,0d0000000000000000;
+    @%p bra next;
     mul.lo.s64 %rd18,%rd14,%rd4;
     mul.lo.s64 %rd18,%rd18,8;
     add.u64 %rd18,%rd18,%rd3;
@@ -1478,6 +1499,7 @@ outer:
     bra store;
 store:
     st.global.f64 [%rd15],%sum;
+next:
     add.u64 %rd12,%rd12,%rd13;
     bra outer;
 done:

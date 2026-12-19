@@ -215,3 +215,15 @@ python3 -m unittest discover -s scripts -p test_runner.py -v
 ```
 
 These tests mock process execution and require neither Go nor CUDA.
+
+## Cross-language ODE benchmark
+
+Use [benchmark_ode.py](benchmark_ode.py) from a PyTorch environment to run the
+native Go, compute CPU, compute NVIDIA and eager PyTorch RK45 workloads.
+See [benchmark methodology and setup](../benchmarks/ode/README.md). Run
+
+```sh
+python scripts/benchmark_ode.py --rounds 3 --seconds 0.15 --require-cuda
+```
+
+The runner creates a JSON report and a logarithmic SVG latency chart.

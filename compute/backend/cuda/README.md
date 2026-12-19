@@ -26,7 +26,7 @@ Discovery reports the exact compute capability (e.g. `cuda.cc6.1`),
 CUDA API version (e.g. `cuda.api13.0`), and eligibility features
 `cuda.vector_ptx` and `cuda.reduction_warp_ptx7` where applicable. These
 features indicate compatibility, not successful JIT compilation. AXPY uses separate round-to-nearest
-multiply/add, not FMA. Unsupported kernels (including complex scalar types)
+multiply/add, not FMA. Unsupported kernels (including complex types on older drivers)
 and GPUs below the baseline fail through the existing dispatcher. There is
 no implicit CPU fallback or staging.
 
@@ -263,8 +263,8 @@ completion. The stream high-water marks trigger draining and reuse.
 See `MemoryOptions`, `Execution.MemoryStats` and `Execution.TrimMemory`.
 Native graph capture supports fixed AXPY/Scale sequences only; use
 `PrepareVectorGraph`, launch into an explicit stream, and close the graph.
-The native graph API is optional. These reference kernels are not
-architecture-tuned BLAS implementations.
+The native graph API is optional. Most kernels are functional reference implementations; GEMM also offers
+a shared-memory tiled path, without vendor-library or Tensor Core tuning.
 
 
 ## Extended numerical PTX
@@ -287,9 +287,13 @@ Normalize and DotPair use one cooperative 256-thread block. These reference
 kernels prioritize numerical functionality, not maximum GPU throughput.
 
 The Level 3 sources under `kernels/sources/blas/level3/` are included in
-the numerical module and add 40 entry
-points: the nine classical Level 3 routines and a triangular-diagonal
+the numerical module and add 44 entry
+points: the nine classical Level 3 routines, tiled GEMM and a triangular-diagonal
 validation kernel for each of FP32, FP64, complex64 and complex128.
+The tiled GEMM uses 16×16 shared-memory tiles and is selected for larger
+products; real legacy GEMM retains the portable fallback. The Level 1
+sources include native ROTG/ROTMG generation and application with
+resident parameters as well as complex legacy vector operations.
 Complex operands remain resident in their interleaved representation.
 The Level 3 launch ABI carries complex coefficients and structured
 operation flags; existing portable entry points and their parameter

@@ -63,24 +63,24 @@ The per-backend type availability is documented in the
 
 ## Native CUDA entry point inventory
 
-The checked-in PTX images contain **354 module-local entry points**:
+The checked-in PTX images contain **378 module-local entry points**:
 
 | Primary family | vector.ptx | reduction.ptx | reduction_warp.ptx | numerical.ptx | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| generation | 2 | 0 | 0 | 4 | 6 |
+| generation | 2 | 0 | 0 | 6 | 8 |
 | representation | 4 | 0 | 0 | 12 | 16 |
-| elementwise | 18 | 0 | 0 | 55 | 73 |
+| elementwise | 18 | 0 | 0 | 73 | 91 |
 | aggregate | 2 | 19 | 19 | 61 | 101 |
 | order_query | 0 | 0 | 0 | 12 | 12 |
-| linear | 10 | 0 | 0 | 44 | 54 |
+| linear | 10 | 0 | 0 | 48 | 58 |
 | solve | 2 | 0 | 0 | 74 | 76 |
 | transform | 0 | 0 | 0 | 16 | 16 |
-| **Total** | **38** | **19** | **19** | **278** | **354** |
+| **Total** | **38** | **19** | **19** | **302** | **378** |
 
 These are physical entry counts, not distinct public operations. In
 particular, the two reduction modules implement the same 19 symbols using
-different PTX targets and algorithms. There are 335 distinct symbol names
-across the four images (354 minus 19 duplicate variant symbols).
+different PTX targets and algorithms. There are 359 distinct symbol names
+across the four images (378 minus 19 duplicate variant symbols).
 
 The table below lists all native entry families, omitting dtype suffixes
 where an entry is instantiated for multiple types. The
@@ -90,13 +90,13 @@ Reduction portable and warp modules have the identical category assignments.
 
 | Leaf | Portable vector | Portable + warp reductions | Numerical |
 | --- | --- | --- | --- |
-| generation.constant | fill | — | — |
+| generation.constant | fill | — | l1_fill |
 | generation.random | — | — | uniform, normal |
 | representation.move | copy, swap | — | l1_copy, l1_swap |
 | representation.convert | — | — | convert_f32_f64, convert_f64_f32 |
 | representation.indexed | — | — | gather, scatter, diagonal |
-| elementwise.arithmetic | add, sub, mul, div, axpy, axpby, axpy_scalar, scale, scale_scalar | — | l1_rotate, l1_axpy, l1_scale, l1_scale_real, ew_arith, ew_unary |
-| elementwise.math | — | — | abs, sqrt, exp, log, reciprocal, pow, clamp, ew_real_unary, ew_real_binary, ew_component |
+| elementwise.arithmetic | add, sub, mul, div, axpy, axpby, axpy_scalar, scale, scale_scalar | — | l1_rotate, l1_axpy, l1_scale, l1_scale_real, l1_axpby, l1_scale_scalar, l1_axpy_scalar, l1_rot_from, l1_rotm_from, ew_arith, ew_unary |
+| elementwise.math | — | — | abs, sqrt, exp, log, reciprocal, pow, clamp, ew_real_unary, ew_real_binary, ew_component, l1_rotg, l1_rotmg |
 | elementwise.logic | — | — | ew_pred, ew_eq, ew_compare, ew_where, ew_mask_i32 |
 | aggregate.sum | — | sum | lap_svd_rank, red_sum, red_count |
 | aggregate.statistics | — | — | red_mean, red_stats |
@@ -109,7 +109,7 @@ Reduction portable and warp modules have the identical category assignments.
 | aggregate.normalize | — | — | normalize |
 | aggregate.validation | tri_check | — | l3_tri_check |
 | linear.matvec | gemv, spmv | — | l2_matvec, l2_trmv |
-| linear.matmat | gemm, spmm | — | l3_gemm, l3_symm, l3_hemm, l3_trmm |
+| linear.matmat | gemm, spmm | — | l3_gemm, l3_gemm_tiled, l3_symm, l3_hemm, l3_trmm |
 | linear.rank_update | ger | — | l3_syrk, l3_syr2k, l3_herk, l3_her2k, l2_rank |
 | solve.triangular | tri_solve | — | sparse_trsv, l3_trsm, l2_trsv, lap_trtri |
 | solve.factorization | — | — | lap_getrf, lap_potrf, lap_geqrf, lap_gelqf, lap_geqp3 |
@@ -131,9 +131,9 @@ including the two reduction variants.
 
 | Numerical domain | Native source directory | Entries | Distinct symbols |
 | --- | --- | ---: | ---: |
-| BLAS Level 1 | [blas/level1](../backend/cuda/kernels/sources/blas/level1/) | 72 | 61 |
+| BLAS Level 1 | [blas/level1](../backend/cuda/kernels/sources/blas/level1/) | 92 | 81 |
 | BLAS Level 2 | [blas/level2](../backend/cuda/kernels/sources/blas/level2/) | 24 | 24 |
-| BLAS Level 3 | [blas/level3](../backend/cuda/kernels/sources/blas/level3/) | 42 | 42 |
+| BLAS Level 3 | [blas/level3](../backend/cuda/kernels/sources/blas/level3/) | 46 | 46 |
 | LAPACK | [lapack](../backend/cuda/kernels/sources/lapack/) | 81 | 81 |
 | Sparse linear algebra | [sparse](../backend/cuda/kernels/sources/sparse/) | 8 | 8 |
 | Elementwise | [elementwise](../backend/cuda/kernels/sources/elementwise/) | 53 | 53 |
@@ -144,7 +144,7 @@ including the two reduction variants.
 | Indexing | [indexing](../backend/cuda/kernels/sources/indexing/) | 4 | 4 |
 | Convert | [convert](../backend/cuda/kernels/sources/convert/) | 2 | 2 |
 | Random | [random](../backend/cuda/kernels/sources/random/) | 4 | 4 |
-| **Total** | | **354** | **335** |
+| **Total** | | **378** | **359** |
 
 The source owner includes implementation stages: norm finalization stays
 in Level 1; dense triangular validation belongs to Level 2 or Level 3.

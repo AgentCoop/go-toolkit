@@ -91,16 +91,28 @@
         "ew_unary_c64",
         "ew_unary_f32",
         "ew_unary_f64",
+        "l1_axpby_c128",
+        "l1_axpby_c64",
         "l1_axpy_c128",
         "l1_axpy_c64",
+        "l1_axpy_scalar_c128",
+        "l1_axpy_scalar_c64",
+        "l1_rot_from_c128",
+        "l1_rot_from_c64",
+        "l1_rot_from_f32",
+        "l1_rot_from_f64",
         "l1_rotate_c128",
         "l1_rotate_c64",
         "l1_rotate_f32",
         "l1_rotate_f64",
+        "l1_rotm_from_f32",
+        "l1_rotm_from_f64",
         "l1_scale_c128",
         "l1_scale_c64",
         "l1_scale_real_c128",
-        "l1_scale_real_c64"
+        "l1_scale_real_c64",
+        "l1_scale_scalar_c128",
+        "l1_scale_scalar_c64"
       ],
       "elementwise.logic": [
         "ew_compare_f32",
@@ -134,6 +146,12 @@
         "ew_real_unary_f64",
         "exp_f32",
         "exp_f64",
+        "l1_rotg_c128",
+        "l1_rotg_c64",
+        "l1_rotg_f32",
+        "l1_rotg_f64",
+        "l1_rotmg_f32",
+        "l1_rotmg_f64",
         "log_f32",
         "log_f64",
         "pow_f32",
@@ -142,6 +160,10 @@
         "reciprocal_f64",
         "sqrt_f32",
         "sqrt_f64"
+      ],
+      "generation.constant": [
+        "l1_fill_c128",
+        "l1_fill_c64"
       ],
       "generation.random": [
         "normal_f32",
@@ -154,6 +176,10 @@
         "l3_gemm_c64",
         "l3_gemm_f32",
         "l3_gemm_f64",
+        "l3_gemm_tiled_c128",
+        "l3_gemm_tiled_c64",
+        "l3_gemm_tiled_f32",
+        "l3_gemm_tiled_f64",
         "l3_hemm_c128",
         "l3_hemm_c64",
         "l3_hemm_f32",
@@ -482,6 +508,16 @@
       "l1_swap_c128",
       "l1_swap_c64"
     ],
+    "blas/level1/complex_extensions.cuh": [
+      "l1_axpby_c128",
+      "l1_axpby_c64",
+      "l1_axpy_scalar_c128",
+      "l1_axpy_scalar_c64",
+      "l1_fill_c128",
+      "l1_fill_c64",
+      "l1_scale_scalar_c128",
+      "l1_scale_scalar_c64"
+    ],
     "blas/level1/dot.py": [
       "dot_f32",
       "dot_f64"
@@ -508,6 +544,20 @@
       "scaled_square_device_f64",
       "scaled_square_f32",
       "scaled_square_f64"
+    ],
+    "blas/level1/rotations.cuh": [
+      "l1_rot_from_c128",
+      "l1_rot_from_c64",
+      "l1_rot_from_f32",
+      "l1_rot_from_f64",
+      "l1_rotg_c128",
+      "l1_rotg_c64",
+      "l1_rotg_f32",
+      "l1_rotg_f64",
+      "l1_rotm_from_f32",
+      "l1_rotm_from_f64",
+      "l1_rotmg_f32",
+      "l1_rotmg_f64"
     ],
     "blas/level1/updates.py": [
       "axpby_f32",
@@ -562,6 +612,10 @@
       "l3_gemm_c64",
       "l3_gemm_f32",
       "l3_gemm_f64",
+      "l3_gemm_tiled_c128",
+      "l3_gemm_tiled_c64",
+      "l3_gemm_tiled_f32",
+      "l3_gemm_tiled_f64",
       "l3_hemm_c128",
       "l3_hemm_c64",
       "l3_hemm_f32",

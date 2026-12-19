@@ -31,6 +31,44 @@ Dot returns the scalar type. All norms return float64, including for
 float32/complex64 inputs. Complex abs is Euclidean magnitude; Norm1 is
 not the BLAS complex ASUM convention of summing |real|+|imag|.
 
+## Classical BLAS Level 1 coverage
+
+| Routine family | API | Dtypes |
+|---|---|---|
+| COPY, SWAP, SCAL, AXPY | Copy, Swap, Scale (also COPY, SWAP, SCAL), AXPY | FP32/64, C64/128 |
+| CSSCAL, ZDSCAL | ScaleReal | C64/128 (also available for real) |
+| DOT, DOTU, DOTC | Dot, DotConj (also DOT, DOTU, DOTC) | FP32/64, C64/128 |
+| DSDOT, SDSDOT | DSDOT, SDSDOT | FP32 input, FP64 accumulation |
+| NRM2, ASUM, IAMAX | Norm2 (also NRM2), ASUM, IAMAX | FP32/64, C64/128 |
+| ROT, ROTG | ROT, ROTG / ROTGInto | FP32/64, C64/128 |
+| ROTM, ROTMG | ROTM, ROTMG / ROTMGInto | FP32/64 |
+
+All device operations have stream variants. Package-level ROTG and ROTMG
+are host scalar helpers; the resident variants also work on CUDA.
+IAMAX returns a zero-based index (ErrEmptyReduction for empty input). The API is typed Go,
+not the Fortran or C BLAS ABI.
+
+### Resident Givens rotations
+
+`ROTGInto(ctx, exec, p, ab)` writes `[c,s,r,z]` from a two-element view
+`[a,b]`; the input is unchanged, complex c is real and complex z is zero.
+`ROTFrom(ctx, exec, x, y, p)` consumes these coefficients on the same device.
+For real types, `ROTMGInto` maps `[d1,d2,x1,y1]` into
+`[d1',d2',x1',h11,h12,h21,h22]`; `ROTMFrom` applies the expanded matrix.
+Both operations support signed strides and require disjoint writable views.
+Modified generation rejects nonfinite inputs or unrepresentable outputs,
+leaving the destination unchanged. Async errors surface on stream completion;
+queued dependent operations are not automatically cancelled.
+
+```go
+err := ops.ROTGIntoAsync(ctx, stream, params, ab)
+// Check err before submitting the dependent rotation.
+err = ops.ROTFromAsync(ctx, stream, x, y, params)
+```
+
+The coefficients remain resident; no host read of numerical operands is
+needed. CUDA modified generation uses a small checked status value.
+
 ## Usage
 
 ```go
@@ -97,8 +135,10 @@ device vector views, signed element strides and waits for GPU completion.
 Dot/DotConj use the same real reduction kernel; norms return float64, including
 FP32 inputs. Norm2 uses a scaled two-pass reduction to avoid intermediate
 overflow/underflow. GPU reductions use a fixed tree, so rounding may differ
-from the CPU reduction order. Complex CUDA operations report ErrUnsupportedKernel;
-the CPU implementation supports real and complex kernels.
+from the CPU reduction order. All classical BLAS Level 1 families are available for their applicable real
+and complex dtypes with the numerical PTX module (CUDA Driver API 12.9+, SM 5.0+).
+Complex Fill, AXPBY, Add/Sub/Mul/Div, resident scalar updates and Sum also
+use that module. The CPU implementation supports real and complex kernels.
 See ../../backend/cuda/README.md.
 
 
@@ -135,4 +175,5 @@ operators are synchronous.
 norm, using scaled accumulation and division to avoid overflowing the norm
 itself for finite inputs. Zero vectors are unchanged. NaN propagates and
 infinite entries follow division by infinity. CPU supports real and complex;
-CUDA real kernels require the numerical PTX module.
+CUDA real kernels require the numerical PTX module; complex Gather, Scatter
+and Normalize are not yet registered.
