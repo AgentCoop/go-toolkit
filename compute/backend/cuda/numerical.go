@@ -21,7 +21,7 @@ import (
 	"go-toolkit/compute/view"
 )
 
-//go:embed kernels/numerical.ptx
+//go:embed kernels/modules/numerical.ptx
 var numericalSource string
 
 const numericalPTX device.Feature = "cuda.numerical_ptx8.8"

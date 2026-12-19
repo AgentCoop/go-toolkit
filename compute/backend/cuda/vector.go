@@ -18,7 +18,7 @@ import (
 	"go-toolkit/compute/view"
 )
 
-//go:embed kernels/vector.ptx
+//go:embed kernels/modules/vector.ptx
 var vectorSource string
 
 // cuModuleLoadData requires NUL-terminated PTX. The driver JIT compiles it

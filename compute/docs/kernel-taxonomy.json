@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "rule": "first matching family, then first matching named leaf; other is the residual",
+  "families": [
+    {
+      "id": "generation",
+      "leaves": [
+        "constant",
+        "sequence",
+        "random",
+        "procedural",
+        "other"
+      ]
+    },
+    {
+      "id": "representation",
+      "leaves": [
+        "transfer",
+        "codec",
+        "layout",
+        "convert",
+        "indexed",
+        "move",
+        "other"
+      ]
+    },
+    {
+      "id": "symbolic",
+      "leaves": [
+        "crypto",
+        "parse",
+        "exact",
+        "rewrite",
+        "logic",
+        "other"
+      ]
+    },
+    {
+      "id": "transform",
+      "leaves": [
+        "spectral",
+        "wavelet",
+        "finite_field",
+        "integral",
+        "orthogonal",
+        "other"
+      ]
+    },
+    {
+      "id": "neighborhood",
+      "leaves": [
+        "convolution",
+        "stencil",
+        "mesh",
+        "resample",
+        "pool_morph",
+        "other"
+      ]
+    },
+    {
+      "id": "geometry",
+      "leaves": [
+        "interaction",
+        "distance",
+        "intersection",
+        "spatial_query",
+        "spatial_build",
+        "other"
+      ]
+    },
+    {
+      "id": "graph",
+      "leaves": [
+        "traversal",
+        "paths",
+        "connectivity",
+        "ranking",
+        "message",
+        "matching",
+        "topology_update",
+        "other"
+      ]
+    },
+    {
+      "id": "solve",
+      "leaves": [
+        "factorization",
+        "spectral_problem",
+        "triangular",
+        "linear_system",
+        "nonlinear",
+        "other"
+      ]
+    },
+    {
+      "id": "optimization",
+      "leaves": [
+        "inference",
+        "constraint",
+        "discrete",
+        "continuous",
+        "search",
+        "other"
+      ]
+    },
+    {
+      "id": "recurrence",
+      "leaves": [
+        "state_machine",
+        "dynamic_programming",
+        "time_step",
+        "recurrent_filter",
+        "sequence",
+        "other"
+      ]
+    },
+    {
+      "id": "linear",
+      "leaves": [
+        "rank_update",
+        "matvec",
+        "matmat",
+        "tensor",
+        "other"
+      ]
+    },
+    {
+      "id": "aggregate",
+      "leaves": [
+        "validation",
+        "extrema",
+        "norm",
+        "dot",
+        "sum",
+        "statistics",
+        "keyed",
+        "scan",
+        "normalize",
+        "other"
+      ]
+    },
+    {
+      "id": "order_query",
+      "leaves": [
+        "sort",
+        "select",
+        "filter",
+        "search",
+        "join",
+        "set",
+        "index",
+        "other"
+      ]
+    },
+    {
+      "id": "elementwise",
+      "leaves": [
+        "arithmetic",
+        "math",
+        "logic",
+        "map",
+        "other"
+      ]
+    },
+    {
+      "id": "compound",
+      "leaves": [
+        "attention",
+        "fused_pipeline",
+        "other"
+      ]
+    },
+    {
+      "id": "custom",
+      "leaves": [
+        "other"
+      ]
+    }
+  ]
+}

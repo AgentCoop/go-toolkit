@@ -110,6 +110,13 @@ raw buffer byte reads and writes also support offsets. Native views support
 zero-copy slicing, strides, reshape and matrix metadata, but host element
 access panics with ErrHostAccess.
 
+## Kernel classification
+
+Use the [CUDA kernel source index](kernels/README.md) and
+[semantic catalog](../../docs/kernel-catalog.md) to locate entry points by
+contract rather than PTX module name. The generator test profile validates
+the native entry inventory against the machine-readable taxonomy.
+
 ## Build and verification
 
 The elementwise and reduction kernels are generated from device-only PTX
@@ -260,7 +267,7 @@ architecture-tuned BLAS implementations.
 
 ## Extended numerical PTX
 
-`kernels/numerical.cu` is compiled into the embedded `numerical.ptx` image
+`kernels/sources/numerical.cu` is compiled into the embedded `numerical.ptx` image
 with CUDA 12.9, PTX ISA 8.8, virtual target SM 5.0 and FMA contraction disabled.
 The driver JIT still selects the actual machine code for the GPU. Registration
 requires `cuda.numerical_ptx8.8` (compute capability 5.0+ and CUDA Driver API
@@ -277,7 +284,8 @@ single-thread reference implementations are not tuned for large inputs.
 Normalize and DotPair use one cooperative 256-thread block. These reference
 kernels prioritize numerical functionality, not maximum GPU throughput.
 
-`kernels/level3.cuh` is included in the numerical module and adds 40 entry
+The Level 3 sources under `kernels/sources/linear/`, `solve/`, and
+`aggregate/` are included in the numerical module and add 40 entry
 points: the nine classical Level 3 routines and a triangular-diagonal
 validation kernel for each of FP32, FP64, complex64 and complex128.
 Complex operands remain resident in their interleaved representation.

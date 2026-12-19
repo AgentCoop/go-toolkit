@@ -17,10 +17,10 @@ import (
 	"go-toolkit/compute/view"
 )
 
-//go:embed kernels/reduction.ptx
+//go:embed kernels/modules/reduction.ptx
 var reductionSource string
 
-//go:embed kernels/reduction_warp.ptx
+//go:embed kernels/modules/reduction_warp.ptx
 var warpReductionSource string
 
 var (

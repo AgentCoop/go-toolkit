@@ -6,10 +6,12 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-import reduction_ptx
-import vector_ptx
+from sources import vector_module
+from sources.aggregate import reduction_ptx
 
 KERNEL_DIR = Path(__file__).resolve().parent
+SOURCE_DIR = KERNEL_DIR / "sources"
+MODULE_DIR = KERNEL_DIR / "modules"
 MODULES = ("vector", "reduction", "numerical")
 
 # These declarations must agree with the runtime's PTX compatibility checks.
@@ -21,7 +23,7 @@ TARGETS = {
 }
 
 
-def compile_numerical(nvcc, kernel_dir, output):
+def compile_numerical(nvcc, source_dir, output):
     """Compile the CUDA C++ numerical kernels using the CUDA 12.9 toolchain."""
     subprocess.run(
         [
@@ -37,7 +39,7 @@ def compile_numerical(nvcc, kernel_dir, output):
             "-o",
             str(output),
         ],
-        cwd=kernel_dir,
+        cwd=source_dir,
         check=True,
     )
 
@@ -52,15 +54,15 @@ def validate(path):
                              "check the toolchain and runtime compatibility settings")
 
 
-def generate(modules, nvcc, kernel_dir=KERNEL_DIR):
+def generate(modules, nvcc, module_dir=MODULE_DIR):
     """Stage and validate all requested images before replacing any existing PTX."""
-    kernel_dir = Path(kernel_dir).resolve()
-    with tempfile.TemporaryDirectory(prefix=".ptx-", dir=kernel_dir) as temp:
+    module_dir = Path(module_dir).resolve()
+    with tempfile.TemporaryDirectory(prefix=".ptx-", dir=module_dir) as temp:
         staging = Path(temp)
         outputs = []
         if "vector" in modules:
             path = staging / "vector.ptx"
-            path.write_bytes(vector_ptx.render().encode("utf-8"))
+            path.write_bytes(vector_module.render().encode("utf-8"))
             outputs.append(path)
         if "reduction" in modules:
             for name, warp in (("reduction.ptx", False), ("reduction_warp.ptx", True)):
@@ -69,14 +71,14 @@ def generate(modules, nvcc, kernel_dir=KERNEL_DIR):
                 outputs.append(path)
         if "numerical" in modules:
             path = staging / "numerical.ptx"
-            compile_numerical(nvcc, kernel_dir, path)
+            compile_numerical(nvcc, SOURCE_DIR, path)
             outputs.append(path)
 
         for path in outputs:
             validate(path)
 
         for path in outputs:
-            destination = kernel_dir / path.name
+            destination = module_dir / path.name
             if destination.exists() and destination.read_bytes() == path.read_bytes():
                 print(f"{path.name}: unchanged")
             else:

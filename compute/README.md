@@ -10,6 +10,8 @@ streams and events. It does not silently transfer data or fall back to
 another device.
 
 - [Architecture](#architecture)
+- [Computational kernel taxonomy](docs/kernel-taxonomy.md)
+- [Current kernel catalog](docs/kernel-catalog.md)
 - [Synchronous execution](#synchronous-execution)
 - [Asynchronous execution](#asynchronous-execution)
 - [Backend capabilities](#backend-capabilities)

@@ -5,6 +5,13 @@ borrow storage; native buffers must remain live until submitted work finishes.
 There are no automatic device changes or host/device operand transfers. A
 missing eligible kernel returns a dispatch error.
 
+## Kernel classification
+
+The [computational kernel taxonomy](../docs/kernel-taxonomy.md) is the
+canonical semantic classification, separate from scalar/vector/matrix
+convenience APIs. The [current kernel catalog](../docs/kernel-catalog.md)
+maps these operations to primary families and backend implementations.
+
 ## Coverage
 
 | Group | Functions | CPU | CUDA |
