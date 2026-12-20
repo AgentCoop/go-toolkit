@@ -15,6 +15,7 @@ on the Go standard library; the original tests use Testify.
 | [`algo/learning/nn`](algo/learning/nn/README.md) | Resident MLP, CNN, recurrent and attention layers, training and checkpoints | — |
 | [`algo/numeric/differentiation/autodiff`](algo/numeric/differentiation/autodiff/README.md) | Forward/reverse automatic differentiation; resident CPU/CUDA reverse tape | — |
 | [`algo/optimization/stochastic`](algo/optimization/README.md) | Native and compute-backed SGD, momentum, AdaGrad, RMSProp, Adam/AdamW | — |
+| [`algo/bitwise`](algo/bitwise/README.md) | Generic bitwise algorithms, packed fields, rank/select, mask enumeration, Gray and Morton encodings | — |
 | `algo/graphs/topsort` | Directed dependency graphs, topological order, cycle checks, weighted edges | Parameter/function/subcircuit dependency analysis |
 | `ds/heap` | Stable binary heap, indexed handles, updates and removal | Breakpoints, digital event scheduling, priority-based algorithms |
 | `ds/set` | Concurrent generic set | Dependency sets, deduplication, work tracking; use plain maps for local hot paths |
@@ -36,6 +37,10 @@ snapshot of two sets. Set Acquire callbacks must not reenter the set.
 See [algo/README.md](algo/README.md) for the algorithm catalog and package organization. Reserved directories are not implemented packages.
 See [ds/matrix/README.md](ds/matrix/README.md) for the planned matrix storage formats.
 See [compute/README.md](compute/README.md) for the proposed hardware-independent execution backend.
+
+## Machine learning examples
+
+- [SMS spam classification](examples/learning/spam/README.md): train and evaluate a text classifier on CPU or CUDA, compare to multinomial Naive Bayes, and save/load a trained model for new messages.
 
 ## Public API design
 

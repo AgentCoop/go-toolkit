@@ -11,13 +11,15 @@ pooling, normalization, dropout, recurrence, attention, embeddings,
 and typed tensor autodiff with reusable allocations. A `.gitkeep` marker denotes a planned directory
 with no importable Go package.
 
+The [SMS spam classification demo](../../examples/learning/spam/README.md) integrates text feature extraction, Naive Bayes, resident neural-network training and portable inference on CPU or CUDA.
+
 ## Package organization
 
 | Package | Responsibility | Implementation status |
 | --- | --- | --- |
-| `data` | Dataset access, batch iteration, train/validation/test splits | Split, batches, selection |
+| `data` | Dataset access, batch iteration, train/validation/test splits | Random/stratified split, batches, selection |
 | `preprocessing` | Scaling, normalization, encoding and imputation | Standard/min-max scaling, L2 normalization, mean imputation, label/one-hot encoding |
-| `feature` | Feature extraction, selection and transformations | Planned |
+| [`feature/text`](feature/text/README.md) | Text feature extraction | Unicode tokenization, unigram/bigram counts, TF-IDF and portable fitted vocabulary |
 | `loss` | Regression, classification and other training objectives | MSE, MAE, Huber, binary cross-entropy (probabilities and logits) |
 | `metric` | Prediction, classification, clustering and ranking evaluation | MSE, MAE, RMSE, R², accuracy, binary confusion metrics, ROC-AUC |
 | `modelselection` | Cross-validation, model comparison and hyperparameter search | Planned |
@@ -140,7 +142,7 @@ prediction, err := model.Predict(x) // approximately [3, 5, 7]
 Register `cuda.New()` and `cuda.Kernels()` and open an eligible CUDA device
 to run the same training API. For preprocessing, fit transformers only on
 your training rows and reuse the same fitted object on test/validation rows.
-Split uses a seeded permutation and no stratification; scalers, imputers
+`Split` uses a seeded permutation; `StratifiedSplit` preserves each class in both partitions. Scalers, imputers
 and encoders return detached transformed data. Nonfinite numeric inputs are
 rejected except NaN treated as missing by MeanImputer.
 

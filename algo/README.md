@@ -55,7 +55,7 @@ This directory is organized by problem domain. The catalog below records the imp
 | `geometry/spatial` | Higher-dimensional computational geometry | Planned |
 | `geometry/triangulation` | Delaunay and related triangulations | Planned |
 | `numbertheory` | GCD, prime sieves, modular arithmetic, primality | Planned |
-| `bitwise` | Bit manipulation and bit-oriented algorithms | Planned |
+| [`bitwise`](bitwise/README.md) | Generic word operations, bit fields, rank/select, mask compression/expansion, subset masks, Gray and Morton encoding | Implemented |
 | `statistics` | Descriptive statistics, correlation, regression | Planned |
 | `probability` | Probability distributions and distribution functions | Planned |
 | `sampling` | Reservoir, weighted and Monte Carlo sampling | Planned |
