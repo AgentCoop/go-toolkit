@@ -41,6 +41,8 @@ const (
 	transpose
 	addBias
 	sumRows
+	addScalar
+	logSoftmax
 )
 
 type record struct {
@@ -132,6 +134,23 @@ func (t *Tape) fail(err error) error {
 }
 func shape(rows, cols int) bool {
 	return rows > 0 && cols > 0 && rows <= math.MaxInt/cols && rows*cols <= math.MaxInt/8
+}
+
+// Execution returns the caller-selected execution while the tape is open.
+func (t *Tape) Execution() *compute.Execution {
+	if t == nil || t.closed || t.w == nil {
+		return nil
+	}
+	return t.w.Exec
+}
+
+// Validate checks an existing tensor without synchronizing the stream.
+func (t *Tape) Validate(ctx context.Context, x Tensor) error {
+	if err := t.check(ctx); err != nil {
+		return err
+	}
+	_, err := t.get(x)
+	return err
 }
 func (t *Tape) get(v Tensor) (*record, error) { return t.graph.Value(v.id) }
 func (t *Tape) makeRecord(ctx context.Context, r *record, parents ...Tensor) (Tensor, error) {

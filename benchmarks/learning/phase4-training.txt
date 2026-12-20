@@ -1,0 +1,24 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning/nn
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase4TrainStep/N32P16H32O4/ComputeCPU-16         	     469	    234325 ns/op	  174261 B/op	    1037 allocs/op
+BenchmarkPhase4TrainStep/N32P16H32O4/ComputeCPU-16         	     493	    234155 ns/op	  174271 B/op	    1037 allocs/op
+BenchmarkPhase4TrainStep/N32P16H32O4/ComputeCPU-16         	     489	    234063 ns/op	  174250 B/op	    1037 allocs/op
+BenchmarkPhase4TrainStep/N32P16H32O4/CUDA-16               	     274	    423384 ns/op	   88288 B/op	    1266 allocs/op
+BenchmarkPhase4TrainStep/N32P16H32O4/CUDA-16               	     297	    424816 ns/op	   88288 B/op	    1266 allocs/op
+BenchmarkPhase4TrainStep/N32P16H32O4/CUDA-16               	     302	    364701 ns/op	   88288 B/op	    1266 allocs/op
+BenchmarkPhase4TrainStep/N128P32H64O8/ComputeCPU-16        	      79	   1859958 ns/op	  713933 B/op	    1037 allocs/op
+BenchmarkPhase4TrainStep/N128P32H64O8/ComputeCPU-16        	      79	   1875270 ns/op	  713928 B/op	    1037 allocs/op
+BenchmarkPhase4TrainStep/N128P32H64O8/ComputeCPU-16        	      58	   1852933 ns/op	  713928 B/op	    1037 allocs/op
+BenchmarkPhase4TrainStep/N128P32H64O8/CUDA-16              	     254	    495388 ns/op	   88816 B/op	    1278 allocs/op
+BenchmarkPhase4TrainStep/N128P32H64O8/CUDA-16              	     260	    458161 ns/op	   88816 B/op	    1278 allocs/op
+BenchmarkPhase4TrainStep/N128P32H64O8/CUDA-16              	     261	    440881 ns/op	   88816 B/op	    1278 allocs/op
+BenchmarkPhase4TrainStep/N512P64H128O16/ComputeCPU-16      	       8	  13666889 ns/op	 4967152 B/op	    1093 allocs/op
+BenchmarkPhase4TrainStep/N512P64H128O16/ComputeCPU-16      	       8	  13340542 ns/op	 4967046 B/op	    1093 allocs/op
+BenchmarkPhase4TrainStep/N512P64H128O16/ComputeCPU-16      	       8	  13455007 ns/op	 4967052 B/op	    1093 allocs/op
+BenchmarkPhase4TrainStep/N512P64H128O16/CUDA-16            	      86	   1323458 ns/op	   88976 B/op	    1278 allocs/op
+BenchmarkPhase4TrainStep/N512P64H128O16/CUDA-16            	      91	   1379689 ns/op	   88976 B/op	    1278 allocs/op
+BenchmarkPhase4TrainStep/N512P64H128O16/CUDA-16            	      76	   1368311 ns/op	   88976 B/op	    1278 allocs/op
+PASS
+ok  	go-toolkit/algo/learning/nn	4.546s

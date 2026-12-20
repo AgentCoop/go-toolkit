@@ -246,6 +246,13 @@ func (t *Tape) propagate(ctx context.Context, r, a, b *record) error {
 				return add(b, temp, -1)
 			}
 		}
+	case addScalar:
+		return add(a, g, 1)
+	case logSoftmax:
+		if !a.active {
+			return nil
+		}
+		return t.logSoftmaxBack(ctx, r, a)
 	case scale:
 		return add(a, g, r.p)
 	case sum, mean:

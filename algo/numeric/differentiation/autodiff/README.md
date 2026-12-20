@@ -97,6 +97,9 @@ until all forward/backward work that uses them has completed.
 | Mul / Div | Elementwise product/quotient rule |
 | Unary transformations | G multiplied by local derivative |
 | Scale | alpha * G |
+| AddScalar | G |
+| LogSoftmaxRows | G - exp(logsoftmax(X))*rowSum(G) |
+| SoftmaxRows | Composed exp(logsoftmax(X)) |
 | MatMul (A B) | dA += G B^T, dB += A^T G |
 | AddBias (X + row bias) | dX += G, db += sum of rows of G |
 | Transpose | dX += G^T |
@@ -130,7 +133,9 @@ backward. `Gradient` returns the borrowed resident gradient, while
 `Gradients` explicitly copies it to host. Unreachable or constant nodes
 return `ErrNoGradient` rather than allocating zeros. Each backward pass
 clears reachable adjoints and reuses allocations; gradients from a previous
-pass may be overwritten or invalidated. Shared contributions are added,
+pass may be overwritten or invalidated. CopyGradients packs active tensors
+into a caller-owned resident flat gradient vector, with disconnected active
+tensors contributing zeros. Shared contributions are added,
 never overwritten.
 
 The tape is not concurrency-safe. Do not copy it, mutate exposed views,

@@ -125,3 +125,44 @@ fusion. These reference measurements are not a claim about all neural
 network architectures or devices.
 
 Raw timings and allocation counts: [phase3.txt](phase3.txt).
+
+## Phase 4: end-to-end dense MLP training
+
+```sh
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 \
+  go test -run '^$' -bench '^BenchmarkPhase4TrainStep$' -benchmem -benchtime=100ms -count=3 \
+  ./algo/learning/nn
+```
+
+Measured on AMD Ryzen 7 8700F (16 Go scheduler threads), NVIDIA Quadro P2000,
+Go 1.24 Linux/amd64. Median of three runs. Each step trains a two-affine-layer
+MLP with tanh hidden activation, identity output, mean squared error and Adam.
+N is batch size; P/H/O are input/hidden/output widths. Datasets, parameters
+and optimizer state are initialized and resident before timing. Timed work
+includes creating/closing the tape, forward/backward, finite checks, gradient
+packing, scalar loss readback and validated parameter commit. Warm checks
+verify agreement with the independent host loss and one-step loss decrease.
+
+| Batch N | Architecture | Parameters | Compute CPU (ms) | CUDA (ms) | CPU/CUDA |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 32 | 16 → 32 → 4 | 676 | 0.2342 | 0.4234 | 0.55× |
+| 128 | 32 → 64 → 8 | 2,632 | 1.8600 | 0.4582 | 4.06× |
+| 512 | 64 → 128 → 16 | 10,384 | 13.4550 | 1.3683 | 9.83× |
+
+On small batches launch, synchronization and tape overhead dominate; larger
+dense matrix workloads benefit from CUDA even without specialized neural
+network kernels. These timings are for the existing reference FP64 kernels,
+not mixed precision, an external framework or a separate native-Go model.
+
+Strict CPU/CUDA integration training also verified:
+
+| Workload | Initial loss | Final loss | Result |
+| --- | ---: | ---: | --- |
+| Affine regression (7 samples, shuffled batch 3, 100 epochs) | 24.8113 | 6.9647e-13 MSE | Correct affine predictions |
+| XOR (2→8→1, tanh, Adam) | 0.743551 | 0.0220269 BCE | 4/4 correct after 55 epochs |
+| Three-class classification (6 samples, 2→3, 100 epochs) | 3.79313 | 0.00771851 CE | 6/6 correct |
+
+The above small deterministic training examples are correctness tests, not
+held-out generalization or accuracy benchmarks.
+
+Raw timing and allocation counts: [phase4-training.txt](phase4-training.txt).

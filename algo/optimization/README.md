@@ -76,7 +76,9 @@ them. The step counter t advances only after successful commit.
   Backend errors during the final commit may partially modify parameters
   and invalidate the resident optimizer.
 - `Steps`, `State` (detached snapshot) and `Reset` expose history. The
-  resident snapshot explicitly downloads moment vectors. Parameters are owned
+  resident snapshot explicitly downloads moment vectors. Restore validates
+  shape, finite values and nonnegative second moments, then replaces history.
+  The caller must restore matching parameter values and configurations. Parameters are owned
   by the caller, not by the optimizer. Separate state per parameter vector
   (or use an explicitly flattened parameter group).
 - Neither optimizer is concurrent-safe. Parameter and gradient storage can
@@ -85,7 +87,7 @@ them. The step counter t advances only after successful commit.
 
 The numerical updates are composed from existing typed kernels; no fused
 optimizer-specific PTX is introduced. This is a first-order float64
-implementation. Parameter groups, checkpoint restore, mixed precision,
+implementation. Parameter groups, mixed precision,
 learning-rate scheduling and higher-order solvers are later work.
 
 Separate objective minimization from nonlinear equation solving

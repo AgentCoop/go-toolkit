@@ -5,7 +5,8 @@ evaluation, compute-backed linear models, K-Means and PCA. Phase 2 adds
 native classical models: nearest neighbors, Naive Bayes, CART, ensembles,
 SVM and density estimation. Phase 3 implements general automatic
 differentiation and stateful stochastic optimization in the numerical
-and optimization packages, ready for neural network development. A `.gitkeep` marker denotes a planned directory
+and optimization packages. Phase 4 adds dense neural networks, resident
+training and checkpoints in [nn](nn/README.md). A `.gitkeep` marker denotes a planned directory
 with no importable Go package.
 
 ## Package organization
@@ -34,7 +35,7 @@ with no importable Go package.
 | `recommendation` | Collaborative filtering and recommender-specific models | Planned |
 | `semisupervised` | Label propagation and self-training | Planned |
 | `reinforcement` | Value-based, policy-gradient and actor-critic methods | Planned |
-| [`nn`](nn/README.md) | Neural networks, trainable parameters, layers and training | Planned |
+| [`nn`](nn/README.md) | Neural networks, trainable parameters, layers and training | Dense sequential/MLP models, activation, initialization, resident training and checkpoints |
 
 Model families may support more than one learning task. For example, linear
 models, trees and neighbors can implement both classification and regression;
@@ -229,7 +230,7 @@ indices, radius-based estimators, boosting classifiers, Extra Trees, stacking,
 multiclass SVM/SVR, or full-covariance Gaussian mixtures. Those are follow-up
 extensions, not hidden backend fallbacks. Phase 3 provides reusable first-order
 [automatic differentiation](../numeric/differentiation/autodiff/README.md)
-and [stochastic optimization](../optimization/README.md) for future model training.
+and [stochastic optimization](../optimization/README.md) for neural network training. Phase 4 reuses these foundations.
 
 ## Tests and benchmarks
 
@@ -241,12 +242,14 @@ python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkP
 go test -count=1 -run '^TestPhase2' ./algo/learning
 python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkPhase2$' --benchtime 100ms --bench-count 3
 go test ./algo/numeric/differentiation/autodiff/... ./algo/optimization/stochastic/...
+go test ./algo/learning/nn/...
 ```
 
 The [benchmark report](../../benchmarks/learning/README.md) records real
 Phase 1 CPU/CUDA fitting measurements, including transfers and workspace
 allocation, Phase 2 native CPU fitting and batched inference measurements,
-and Phase 3 resident autodiff/optimizer timings.
+Phase 3 resident autodiff/optimizer timings, and Phase 4 end-to-end MLP
+training step measurements.
 The current reference SVD implementations have limited parallelism;
 small problems or host-controlled iterations may favor CPU.
 
@@ -260,7 +263,8 @@ small problems or host-controlled iterations may favor CPU.
 3. **Implemented:** scalar forward/reverse AD, compute-backed dense matrix
    reverse AD, native and resident SGD, momentum/Nesterov, AdaGrad, RMSProp
    and Adam/AdamW.
-4. Neural network fundamentals: parameters, layers, training and MLPs.
+4. **Implemented:** resident parameters, dense layers, activations,
+   initialization, sequential/MLP models, mini-batch training and checkpoints.
 5. Convolutional, recurrent and attention models; specialized kernels where
    profiling indicates a benefit.
 6. Additional sequence, recommendation, semi-supervised and reinforcement models.
