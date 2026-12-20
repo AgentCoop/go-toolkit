@@ -51,7 +51,11 @@
         "red_product_c128",
         "red_product_c64",
         "red_product_f32",
-        "red_product_f64"
+        "red_product_f64",
+        "tensor_rows_backward_f32",
+        "tensor_rows_backward_f64",
+        "tensor_rows_f32",
+        "tensor_rows_f64"
       ],
       "aggregate.scan": [
         "prefix_scan_c128",
@@ -123,6 +127,10 @@
         "l1_scale_scalar_c64",
         "linear_combination_c128",
         "linear_combination_c64",
+        "linear_combination_checked_c128",
+        "linear_combination_checked_c64",
+        "linear_combination_checked_f32",
+        "linear_combination_checked_f64",
         "linear_combination_f32",
         "linear_combination_f64"
       ],
@@ -180,6 +188,8 @@
       "generation.random": [
         "normal_f32",
         "normal_f64",
+        "tensor_dropout_mask_f32",
+        "tensor_dropout_mask_f64",
         "uniform_f32",
         "uniform_f64"
       ],
@@ -261,7 +271,11 @@
         "gather_f32",
         "gather_f64",
         "scatter_f32",
-        "scatter_f64"
+        "scatter_f64",
+        "tensor_map_adjoint_f32",
+        "tensor_map_adjoint_f64",
+        "tensor_map_f32",
+        "tensor_map_f64"
       ],
       "representation.move": [
         "l1_copy_c128",
@@ -686,6 +700,10 @@
     "elementwise/combination.cuh": [
       "linear_combination_c128",
       "linear_combination_c64",
+      "linear_combination_checked_c128",
+      "linear_combination_checked_c64",
+      "linear_combination_checked_f32",
+      "linear_combination_checked_f64",
       "linear_combination_f32",
       "linear_combination_f64"
     ],
@@ -930,6 +948,22 @@
     "sparse/triangular.cuh": [
       "sparse_trsv_f32",
       "sparse_trsv_f64"
+    ],
+    "indexing/tensor_map.cuh": [
+      "tensor_map_f32",
+      "tensor_map_f64",
+      "tensor_map_adjoint_f32",
+      "tensor_map_adjoint_f64"
+    ],
+    "reduction/tensor_rows.cuh": [
+      "tensor_rows_f32",
+      "tensor_rows_f64",
+      "tensor_rows_backward_f32",
+      "tensor_rows_backward_f64"
+    ],
+    "random/dropout.cuh": [
+      "tensor_dropout_mask_f32",
+      "tensor_dropout_mask_f64"
     ]
   },
   "support_sources": [

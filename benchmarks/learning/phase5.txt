@@ -1,0 +1,42 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning/nn
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase5RowAD/N128C256/CPU/Float64-16 	      90	   1297642 ns/op	   16488 B/op	     212 allocs/op
+BenchmarkPhase5RowAD/N128C256/CPU/Float64-16 	      93	   1313590 ns/op	   16488 B/op	     212 allocs/op
+BenchmarkPhase5RowAD/N128C256/CPU/Float64-16 	      92	   1279805 ns/op	   16488 B/op	     212 allocs/op
+BenchmarkPhase5RowAD/N128C256/CPU/Float32-16 	      85	   1329099 ns/op	   16361 B/op	     212 allocs/op
+BenchmarkPhase5RowAD/N128C256/CPU/Float32-16 	      92	   1284740 ns/op	   16360 B/op	     212 allocs/op
+BenchmarkPhase5RowAD/N128C256/CPU/Float32-16 	      92	   1316584 ns/op	   16360 B/op	     212 allocs/op
+BenchmarkPhase5RowAD/N128C256/CUDA/Float64-16         	     193	    638234 ns/op	   19616 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N128C256/CUDA/Float64-16         	     201	    536974 ns/op	   19616 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N128C256/CUDA/Float64-16         	     234	    486888 ns/op	   19616 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N128C256/CUDA/Float32-16         	     255	    459333 ns/op	   19488 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N128C256/CUDA/Float32-16         	     273	    403454 ns/op	   19488 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N128C256/CUDA/Float32-16         	     295	    383421 ns/op	   19488 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CPU/Float64-16         	      10	  10234169 ns/op	   35667 B/op	     450 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CPU/Float64-16         	      10	  10147123 ns/op	   23987 B/op	     425 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CPU/Float64-16         	      10	  10179897 ns/op	   23312 B/op	     424 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CPU/Float32-16         	      12	  10246724 ns/op	   25208 B/op	     427 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CPU/Float32-16         	      12	  10098544 ns/op	   23178 B/op	     424 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CPU/Float32-16         	      12	   9749157 ns/op	   23220 B/op	     424 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CUDA/Float64-16        	      32	   3532755 ns/op	   19617 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CUDA/Float64-16        	      31	   3409424 ns/op	   19616 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CUDA/Float64-16        	      34	   3460755 ns/op	   19616 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CUDA/Float32-16        	      38	   3183040 ns/op	   19489 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CUDA/Float32-16        	      38	   3251445 ns/op	   19488 B/op	     241 allocs/op
+BenchmarkPhase5RowAD/N512C1024/CUDA/Float32-16        	      34	   3149720 ns/op	   19488 B/op	     241 allocs/op
+BenchmarkPhase5CNN/N8/CPU-16                          	     351	    317016 ns/op	  113072 B/op	    1124 allocs/op
+BenchmarkPhase5CNN/N8/CPU-16                          	     364	    302725 ns/op	  113072 B/op	    1124 allocs/op
+BenchmarkPhase5CNN/N8/CPU-16                          	     376	    315369 ns/op	  113072 B/op	    1124 allocs/op
+BenchmarkPhase5CNN/N8/CUDA-16                         	     255	    480334 ns/op	  126632 B/op	    1271 allocs/op
+BenchmarkPhase5CNN/N8/CUDA-16                         	     255	    455484 ns/op	  126632 B/op	    1271 allocs/op
+BenchmarkPhase5CNN/N8/CUDA-16                         	     238	    453143 ns/op	  126633 B/op	    1271 allocs/op
+BenchmarkPhase5CNN/N64/CPU-16                         	      66	   2186795 ns/op	  256560 B/op	    1124 allocs/op
+BenchmarkPhase5CNN/N64/CPU-16                         	      57	   2281769 ns/op	  256560 B/op	    1124 allocs/op
+BenchmarkPhase5CNN/N64/CPU-16                         	      52	   2350883 ns/op	  256560 B/op	    1124 allocs/op
+BenchmarkPhase5CNN/N64/CUDA-16                        	      75	   1645613 ns/op	  270120 B/op	    1271 allocs/op
+BenchmarkPhase5CNN/N64/CUDA-16                        	      74	   1643201 ns/op	  270120 B/op	    1271 allocs/op
+BenchmarkPhase5CNN/N64/CUDA-16                        	      74	   1642158 ns/op	  270121 B/op	    1271 allocs/op
+PASS
+ok  	go-toolkit/algo/learning/nn	6.564s

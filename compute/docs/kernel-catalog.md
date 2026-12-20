@@ -20,18 +20,18 @@ leaf is the canonical classification for discovering and organizing kernels.
 | Canonical leaf | Current public operations | Notes |
 | --- | --- | --- |
 | `generation.constant` | `vector.Fill`, `scalar.Fill`, `linalg.Fill` | Constant initialization; scalar/matrix wrappers reuse vector fill |
-| `generation.random` | `random.Uniform`, `random.Normal` | Seeded random generation |
+| `generation.random` | `random.Uniform`, `random.Normal`, `tensor.DropoutMask` | Seeded random generation |
 | `representation.move` | `vector.Copy`, `vector.Swap`, `scalar.Copy`, `linalg.Copy`, `sparse.UpdateValues` | Existing value buffers copied/swapped |
 | `representation.layout` | `linalg.TransposeCopy`, `sparse.COOToCSR`, `sparse.CSRToCSC` | Matrix materialization or storage-format conversion; sparse assembly currently host-side |
 | `representation.convert` | `convert.Float32ToFloat64`, `Float64ToFloat32`, `Complex64ToComplex128`, `Complex128ToComplex64` | Explicit precision conversion; complex conversion CPU-only |
-| `representation.indexed` | `vector.Gather`, `vector.Scatter`, `sparse.Diagonal`, `sparse.UpdateValuesAt` | Explicit logical indices; checked gather/scatter are synchronous |
+| `representation.indexed` | `vector.Gather`, `vector.Scatter`, `tensor.Map/MapAdjoint`, `sparse.Diagonal`, `sparse.UpdateValuesAt` | Explicit logical indices; checked gather/scatter are synchronous |
 | `representation.transfer` | `transfer.Upload`, `transfer.Download` and async forms | Transport adapter; no separate arithmetic PTX entry |
 | `elementwise.arithmetic` | `vector.Add/Sub/Mul/Div`, `AXPY`, `AXPBY`, `Scale`, `AXPYByScalarAsync`, `ScaleByScalarAsync`, `scalar.Add/Sub/Mul/Div`, `linalg.Scale`, `vector.ROT/ROTM/ScaleReal` | Independent arithmetic updates, including resident coefficients; elementwise out-of-place arithmetic |
 | `elementwise.math` | `elementwise.Abs/Sqrt/Exp/Log/Reciprocal/Pow/Clamp`, corresponding scalar methods, extended real functions, complex component extraction | Named scalar math transforms over typed views |
 | `elementwise.logic` | `elementwise.Equal/NotEqual/Less/Greater/LessEqual/GreaterEqual, IsNaN/IsInf/IsFinite/NonZero, Where, Mask` | Resident int32 masks and conditional selection |
 | `aggregate.sum` | `vector.Sum`, `reduction.Sum/CountNonZero/All/Any` | Sum and predicate-count reductions; rank counting is an internal GELSS stage |
 | `aggregate.statistics` | `reduction.Mean/Variance/StdDev/RMS/SumSquares/LogSumExp` | Resident statistics, including scaled square accumulation |
-| `aggregate.other` | `reduction.Product` | Multiplicative reduction |
+| `aggregate.other` | `reduction.Product`, `tensor.Rows/RowsBackward` | Product and fused selectable row reductions and adjoints |
 | `aggregate.scan` | `scan.Prefix/Segmented` | Inclusive/exclusive sum, product, min or max |
 | `order_query.sort` | `sorting.Sort/Argsort` | Stable ascending/descending merge sort, value or index output |
 | `aggregate.dot` | `vector.Dot`, `DotConj`, `DSDOT`, `SDSDOT`, `reduction.DotPair`, `DotBatch` | Scalar, fused, or ordered batched reductions |
@@ -63,24 +63,24 @@ The per-backend type availability is documented in the
 
 ## Native CUDA entry point inventory
 
-The checked-in PTX images contain **378 module-local entry points**:
+The checked-in PTX images contain **404 module-local entry points**:
 
 | Primary family | vector.ptx | reduction.ptx | reduction_warp.ptx | numerical.ptx | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| generation | 2 | 0 | 0 | 6 | 8 |
-| representation | 4 | 0 | 0 | 12 | 16 |
-| elementwise | 18 | 0 | 0 | 73 | 91 |
-| aggregate | 2 | 19 | 19 | 61 | 101 |
+| generation | 2 | 0 | 0 | 8 | 10 |
+| representation | 4 | 0 | 0 | 16 | 20 |
+| elementwise | 18 | 0 | 0 | 81 | 99 |
+| aggregate | 2 | 19 | 19 | 73 | 113 |
 | order_query | 0 | 0 | 0 | 12 | 12 |
 | linear | 10 | 0 | 0 | 48 | 58 |
 | solve | 2 | 0 | 0 | 74 | 76 |
 | transform | 0 | 0 | 0 | 16 | 16 |
-| **Total** | **38** | **19** | **19** | **302** | **378** |
+| **Total** | **38** | **19** | **19** | **328** | **404** |
 
 These are physical entry counts, not distinct public operations. In
 particular, the two reduction modules implement the same 19 symbols using
-different PTX targets and algorithms. There are 359 distinct symbol names
-across the four images (378 minus 19 duplicate variant symbols).
+different PTX targets and algorithms. There are 385 distinct symbol names
+across the four images (404 minus 19 duplicate variant symbols).
 
 The table below lists all native entry families, omitting dtype suffixes
 where an entry is instantiated for multiple types. The
@@ -91,16 +91,16 @@ Reduction portable and warp modules have the identical category assignments.
 | Leaf | Portable vector | Portable + warp reductions | Numerical |
 | --- | --- | --- | --- |
 | generation.constant | fill | — | l1_fill |
-| generation.random | — | — | uniform, normal |
+| generation.random | — | — | uniform, normal, tensor_dropout_mask |
 | representation.move | copy, swap | — | l1_copy, l1_swap |
 | representation.convert | — | — | convert_f32_f64, convert_f64_f32 |
-| representation.indexed | — | — | gather, scatter, diagonal |
+| representation.indexed | — | — | gather, scatter, diagonal, tensor_map, tensor_map_adjoint |
 | elementwise.arithmetic | add, sub, mul, div, axpy, axpby, axpy_scalar, scale, scale_scalar | — | l1_rotate, l1_axpy, l1_scale, l1_scale_real, l1_axpby, l1_scale_scalar, l1_axpy_scalar, l1_rot_from, l1_rotm_from, ew_arith, ew_unary |
 | elementwise.math | — | — | abs, sqrt, exp, log, reciprocal, pow, clamp, ew_real_unary, ew_real_binary, ew_component, l1_rotg, l1_rotmg |
 | elementwise.logic | — | — | ew_pred, ew_eq, ew_compare, ew_where, ew_mask_i32 |
 | aggregate.sum | — | sum | lap_svd_rank, red_sum, red_count |
 | aggregate.statistics | — | — | red_mean, red_stats |
-| aggregate.other | — | — | red_product |
+| aggregate.other | — | — | red_product, fused_finite, fused_finite_merge, tensor_rows, tensor_rows_backward |
 | aggregate.scan | — | — | prefix_scan |
 | order_query.sort | — | — | sort_values, sort_indices |
 | aggregate.dot | — | dot | dotpair, l1_dot, l1_dsdot, l1_sdsdot |
@@ -136,15 +136,15 @@ including the two reduction variants.
 | BLAS Level 3 | [blas/level3](../backend/cuda/kernels/sources/blas/level3/) | 46 | 46 |
 | LAPACK | [lapack](../backend/cuda/kernels/sources/lapack/) | 81 | 81 |
 | Sparse linear algebra | [sparse](../backend/cuda/kernels/sources/sparse/) | 8 | 8 |
-| Elementwise | [elementwise](../backend/cuda/kernels/sources/elementwise/) | 53 | 53 |
-| General reduction | [reduction](../backend/cuda/kernels/sources/reduction/) | 42 | 34 |
+| Elementwise | [elementwise](../backend/cuda/kernels/sources/elementwise/) | 61 | 61 |
+| General reduction | [reduction](../backend/cuda/kernels/sources/reduction/) | 54 | 46 |
 | Prefix scan | [scan](../backend/cuda/kernels/sources/scan/) | 8 | 8 |
 | Sorting | [sorting](../backend/cuda/kernels/sources/sorting/) | 12 | 12 |
 | Memory | [memory](../backend/cuda/kernels/sources/memory/) | 2 | 2 |
-| Indexing | [indexing](../backend/cuda/kernels/sources/indexing/) | 4 | 4 |
+| Indexing | [indexing](../backend/cuda/kernels/sources/indexing/) | 8 | 8 |
 | Convert | [convert](../backend/cuda/kernels/sources/convert/) | 2 | 2 |
-| Random | [random](../backend/cuda/kernels/sources/random/) | 4 | 4 |
-| **Total** | | **378** | **359** |
+| Random | [random](../backend/cuda/kernels/sources/random/) | 6 | 6 |
+| **Total** | | **404** | **385** |
 
 The source owner includes implementation stages: norm finalization stays
 in Level 1; dense triangular validation belongs to Level 2 or Level 3.

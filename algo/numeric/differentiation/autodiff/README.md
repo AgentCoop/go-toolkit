@@ -9,7 +9,7 @@ with perturbations.
 | --- | --- |
 | `forward` | Scalar dual numbers, directional derivatives (JVP), dense Jacobian |
 | `reverse` | Scalar tape, reverse accumulation (VJP), gradients |
-| `reverse/accelerated` | Resident float64 matrix/vector reverse tape on compute CPU or CUDA |
+| `reverse/accelerated` | Resident Float32/64 scalar, matrix and ND-array reverse tape on compute CPU or CUDA |
 | `rule` | Shared local scalar derivative formulas |
 | `tape` | Append-only derivative DAG with generation-checked IDs and reverse traversal |
 
@@ -144,9 +144,28 @@ on other streams. After a successful backward pass, its gradients can be
 passed directly to a resident optimizer; do not evaluate that tape again
 after updating borrowed parameters. A submission/deferred or numerical
 backward error invalidates the tape; Close always drains accepted work
-before freeing native storage. This reference supports first-order
-float64 scalar and matrix AD, not arbitrary tensor broadcasting, higher
-derivatives, a compiled/captured training graph, or automatic fusion.
+before freeing native storage. The tape supports first-order Float32 and Float64 AD through a single
+generic implementation. New keeps the original Float64 API; NewFloat32
+selects Float32 storage and typed operations. Higher derivatives, automatic
+mixed precision and compiled/captured graph replay are not implemented.
+
+Phase 5 adds Array metadata on top of contiguous Tensor storage:
+InputND, AsArray, ReshapeND, PermuteND, BroadcastND, Add/Sub/Mul/DivND,
+SumAxisND, MeanAxisND and MatMulND (leading-axis broadcast, rank >= 2).
+Array shapes are detached; reshape aliases storage, while permutations and
+broadcasts materialize through indexed maps. Reverse CSR plans preserve
+deterministic accumulation of repeated reads. Empty dimensions are rejected.
+Fused row LogSoftmax, Max, LayerNorm and RMSNorm and their adjoints use
+compute/ops/tensor. Max ties select the first index. Dropout records a
+seeded resident mask as a constant.
+
+Reset drains the private stream and invalidates every prior Tensor and
+borrowed Value/Gradient view. It keeps numeric allocation high-water
+buffers, scratch and static remap metadata (bounded approximately 32 MiB).
+A broken tape must be closed. Reset is new dynamic recording, not
+compiled graph capture. The trainer uses a persistent tape across steps.
+StageBlendInto queues nontrainable state updates committed after valid
+Backward, or explicitly via CommitState for forward-only training.
 
 ## Validation
 

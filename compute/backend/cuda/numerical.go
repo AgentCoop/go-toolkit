@@ -20,6 +20,7 @@ import (
 	"go-toolkit/compute/ops/scan"
 	"go-toolkit/compute/ops/sorting"
 	"go-toolkit/compute/ops/sparse"
+	"go-toolkit/compute/ops/tensor"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
 )
@@ -328,6 +329,12 @@ func registerSparseExtra[T realNumber](r *dispatch.Registry, o sparse.Operations
 	return numericRegister(r, key, o.TRSVOp, solve)
 }
 func registerNumeric(r *dispatch.Registry) error {
+	if err := registerTensor(r, tensor.Float32(), "f32"); err != nil {
+		return err
+	}
+	if err := registerTensor(r, tensor.Float64(), "f64"); err != nil {
+		return err
+	}
 	for _, fn := range []func() error{
 		func() error { return registerMask(r) },
 		func() error { return registerCombination(r, vector.Float32(), "f32") },

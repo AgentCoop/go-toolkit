@@ -17,7 +17,7 @@ import (
 	"go-toolkit/compute"
 )
 
-const Version = 1
+const Version = 2
 
 var (
 	ErrVersion = errors.New("nn/checkpoint: unsupported version")
@@ -33,6 +33,8 @@ type Snapshot struct {
 	Input, Output int
 	Layout        []parameter.Info
 	Values        []float64
+	Seed          uint64             `json:"seed"`
+	States        []model.LayerState `json:"states,omitempty"`
 	Optimizer     *training.Snapshot `json:"optimizer,omitempty"`
 }
 
@@ -50,7 +52,11 @@ func Capture(ctx context.Context, m *model.Sequential, t *training.Trainer) (Sna
 	if err != nil {
 		return Snapshot{}, err
 	}
-	s := Snapshot{Version: Version, Input: m.InputSize(), Output: m.OutputSize(), Layout: m.Parameters().Layout(), Values: values}
+	states, err := m.State(ctx)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	s := Snapshot{Seed: m.Seed(), States: states, Version: Version, Input: m.InputSize(), Output: m.OutputSize(), Layout: m.Parameters().Layout(), Values: values}
 	if t != nil {
 		o, err := t.Snapshot(ctx)
 		if err != nil {
@@ -64,12 +70,12 @@ func Capture(ctx context.Context, m *model.Sequential, t *training.Trainer) (Sna
 // Apply fully validates version, dimensions, layout, values and optional
 // optimizer state before writing. A backend failure during writes may
 // leave a partially restored model; validation failures do not mutate it.
-// Passing nil trainer loads weights only, ignoring any optimizer history.
+// Passing nil trainer restores model parameters, running state and seed only, ignoring optimizer history.
 func (s Snapshot) Apply(ctx context.Context, m *model.Sequential, t *training.Trainer) error {
 	if err := check.Context(ctx); err != nil {
 		return err
 	}
-	if s.Version != Version {
+	if s.Version != Version && s.Version != 1 || s.Version == 1 && len(s.States) != 0 {
 		return ErrVersion
 	}
 	if m.Execution() == nil {
@@ -77,6 +83,9 @@ func (s Snapshot) Apply(ctx context.Context, m *model.Sequential, t *training.Tr
 	}
 	if s.Input != m.InputSize() || s.Output != m.OutputSize() || !slices.Equal(s.Layout, m.Parameters().Layout()) || len(s.Values) != m.Parameters().Len() {
 		return ErrLayout
+	}
+	if err := m.ValidateState(s.States); err != nil {
+		return errors.Join(ErrLayout, err)
 	}
 	if err := check.Values(s.Values); err != nil {
 		return err
@@ -91,6 +100,14 @@ func (s Snapshot) Apply(ctx context.Context, m *model.Sequential, t *training.Tr
 	}
 	if err := m.Parameters().Load(ctx, s.Values); err != nil {
 		return err
+	}
+	if err := m.RestoreState(ctx, s.States); err != nil {
+		return err
+	}
+	if s.Version == Version {
+		if err := m.RestoreSeed(s.Seed); err != nil {
+			return err
+		}
 	}
 	if t != nil {
 		return t.Restore(ctx, *s.Optimizer)

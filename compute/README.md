@@ -46,6 +46,7 @@ buffers. The solver explicitly chooses where its working data lives.
 | [ops/sorting](ops/sorting) | Stable value sorting and argsort with explicit scratch. |
 | [ops/convert](ops/convert) | Explicit same-device precision conversion. |
 | [ops/random](ops/random) | Explicit-seed uniform and standard normal fills. |
+| [ops/tensor](ops/tensor) | Contiguous indexed mapping, deterministic adjoints, fused row normalization/LogSoftmax/Max, dropout masks (FP32/64). |
 | [plan](plan) | Reusable host-side stream submission sequences. |
 | [graph](graph) | Immutable computation DAGs with memory-hazard inference and bounded single-device multi-stream execution. |
 | [ops/transfer](ops/transfer) | Explicit upload and download between host and device storage. |

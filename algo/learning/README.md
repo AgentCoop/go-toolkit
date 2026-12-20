@@ -6,7 +6,9 @@ native classical models: nearest neighbors, Naive Bayes, CART, ensembles,
 SVM and density estimation. Phase 3 implements general automatic
 differentiation and stateful stochastic optimization in the numerical
 and optimization packages. Phase 4 adds dense neural networks, resident
-training and checkpoints in [nn](nn/README.md). A `.gitkeep` marker denotes a planned directory
+training and checkpoints in [nn](nn/README.md). Phase 5 adds convolution,
+pooling, normalization, dropout, recurrence, attention, embeddings,
+and typed tensor autodiff with reusable allocations. A `.gitkeep` marker denotes a planned directory
 with no importable Go package.
 
 ## Package organization
@@ -35,7 +37,7 @@ with no importable Go package.
 | `recommendation` | Collaborative filtering and recommender-specific models | Planned |
 | `semisupervised` | Label propagation and self-training | Planned |
 | `reinforcement` | Value-based, policy-gradient and actor-critic methods | Planned |
-| [`nn`](nn/README.md) | Neural networks, trainable parameters, layers and training | Dense sequential/MLP models, activation, initialization, resident training and checkpoints |
+| [`nn`](nn/README.md) | Neural networks, trainable parameters, layers and training | Sequential/MLP, CNN, RNN/GRU/LSTM, multi-head attention, normalization, dropout, resident training and checkpoints |
 
 Model families may support more than one learning task. For example, linear
 models, trees and neighbors can implement both classification and regression;

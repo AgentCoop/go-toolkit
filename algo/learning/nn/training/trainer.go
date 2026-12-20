@@ -25,6 +25,7 @@ type Trainer struct {
 	w         *resident.Workspace
 	optimizer *stochastic.Resident
 	gradient  view.Vector[float64]
+	tape      *ad.Tape
 	closed    bool
 	closeErr  error
 }
@@ -80,8 +81,12 @@ func (t *Trainer) Close() error {
 		return t.closeErr
 	}
 	t.closed = true
+	if t.tape != nil {
+		t.closeErr = errors.Join(t.closeErr, t.tape.Close())
+		t.tape = nil
+	}
 	if t.optimizer != nil {
-		t.closeErr = t.optimizer.Close()
+		t.closeErr = errors.Join(t.closeErr, t.optimizer.Close())
 	}
 	if t.w != nil {
 		t.closeErr = errors.Join(t.closeErr, t.w.Close())
@@ -122,11 +127,28 @@ func (t *Trainer) Step(ctx context.Context, d *Dataset) (float64, error) {
 }
 func (t *Trainer) run(ctx context.Context, b batch, objective loss.Kind, train bool) (value float64, err error) {
 	m := t.m
-	tape, err := ad.New(ctx, m.Execution())
+	if t.tape == nil {
+		t.tape, err = ad.New(ctx, m.Execution())
+	} else {
+		err = t.tape.Reset(ctx)
+	}
 	if err != nil {
+		if t.tape != nil {
+			err = errors.Join(err, t.tape.Close())
+			t.tape = nil
+		}
 		return 0, err
 	}
-	defer func() { err = errors.Join(err, tape.Close()) }()
+	tape := t.tape
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tape.Close())
+			t.tape = nil
+		}
+	}()
+	if err = tape.SetSeed(ctx, m.TrainingSeed(t.Steps())); err != nil {
+		return 0, err
+	}
 	x, err := tape.Borrow(ctx, b.rows, m.InputSize(), b.x, false)
 	if err != nil {
 		return 0, err

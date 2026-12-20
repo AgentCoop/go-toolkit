@@ -48,6 +48,7 @@ names remain unchanged.
 | convert | FP32 -> FP64, FP64 -> FP32 | Both | Both* |
 | convert | Complex64 -> Complex128, Complex128 -> Complex64 | Both | Not registered |
 | random | Uniform, Normal | Real | Real* |
+| tensor | Indexed Map/MapAdjoint, fused Rows/RowsBackward, DropoutMask | Real | Real* |
 
 Real means FP32/FP64. * means the separate numerical PTX 8.8 module requires
 CUDA Driver API 12.9+ and SM 5.0+. The older CUDA module requirements remain
@@ -87,6 +88,11 @@ The synchronous variants create and drain a stream without scalar readback.
 
 The [reduction reference](reduction/README.md) describes resident aggregate
 results, NaN handling and statistical semantics.
+
+## Tensor primitives
+
+See [Tensor primitives](tensor/README.md) for indexed transforms, fused row
+reduction/normalization, reverse operations and seeded dropout.
 
 ## Scans and sorting
 

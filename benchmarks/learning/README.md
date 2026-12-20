@@ -139,7 +139,8 @@ Go 1.24 Linux/amd64. Median of three runs. Each step trains a two-affine-layer
 MLP with tanh hidden activation, identity output, mean squared error and Adam.
 N is batch size; P/H/O are input/hidden/output widths. Datasets, parameters
 and optimizer state are initialized and resident before timing. Timed work
-includes creating/closing the tape, forward/backward, finite checks, gradient
+included creating/closing the tape in the historical Phase 4 run; current code
+resets and reuses a tape. It also includes forward/backward, finite checks, gradient
 packing, scalar loss readback and validated parameter commit. Warm checks
 verify agreement with the independent host loss and one-step loss decrease.
 
@@ -166,3 +167,47 @@ The above small deterministic training examples are correctness tests, not
 held-out generalization or accuracy benchmarks.
 
 Raw timing and allocation counts: [phase4-training.txt](phase4-training.txt).
+
+## Phase 5: tensor autodiff and convolutional training
+
+```sh
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 \
+  go test -run '^$' -bench '^BenchmarkPhase5(RowAD|CNN)$' \
+    -benchmem -benchtime=100ms -count=3 ./algo/learning/nn
+```
+
+Measured on the same Ryzen 7 8700F (16 Go scheduler threads), Quadro P2000,
+Go 1.24 Linux/amd64. Median of three isolated benchmark runs.
+
+RowAD times a reused tape with LayerNorm → stable LogSoftmax → Mean →
+Backward (including finite checks), on a pre-resident N-by-C tensor.
+Both Float32 and Float64 use the same generic AD engine. CPU partitions
+rows and CUDA uses cooperative block reductions for wide rows.
+
+| Shape | Precision | Compute CPU (ms) | CUDA (ms) | CPU/CUDA |
+| --- | --- | ---: | ---: | ---: |
+| 128 × 256 | Float64 | 1.2976 | 0.5370 | 2.42× |
+| 128 × 256 | Float32 | 1.3166 | 0.4035 | 3.26× |
+| 512 × 1024 | Float64 | 10.1799 | 3.4608 | 2.94× |
+| 512 × 1024 | Float32 | 10.0985 | 3.1830 | 3.17× |
+
+The CNN benchmark measures a complete Float64 Adam step with an 8×8
+single-channel sample, valid 3×3 convolution (8 channels), ReLU, 2×2
+max pooling (stride 2), 4 dense outputs, and MSE. Data and parameters
+are resident, and the tape and static patch maps are warmed.
+
+| Batch | Compute CPU (ms) | CUDA (ms) | CPU/CUDA |
+| ---: | ---: | ---: | ---: |
+| 8 | 0.3154 | 0.4555 | 0.69× |
+| 64 | 2.2818 | 1.6432 | 1.39× |
+
+These are reference implementations. Small CNN batches remain faster on CPU;
+materialized patches, launch and metadata overhead limit CUDA speedup.
+The FP32 row path is not a full mixed-precision model/optimizer benchmark.
+No external framework is included.
+
+A separate deterministic four-sample 2×2 CNN classification correctness
+test reduced binary logits loss from 0.811002 to 0.0190575 in 31 steps on
+both backends (4/4 correct). This is not a held-out accuracy estimate.
+
+Raw timings and allocation counts: [phase5.txt](phase5.txt).

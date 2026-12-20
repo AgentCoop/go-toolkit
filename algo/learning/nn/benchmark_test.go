@@ -15,7 +15,7 @@ import (
 )
 
 // BenchmarkPhase4TrainStep measures a complete MLP Adam update, including
-// fresh tape creation/release, forward, backward, finite checks, gradient
+// tape reset/reuse (Phase 5 onward), forward, backward, finite checks, gradient
 // packing and optimizer commit. Data and parameters are already resident.
 func BenchmarkPhase4TrainStep(b *testing.B) {
 	ctx := context.Background()

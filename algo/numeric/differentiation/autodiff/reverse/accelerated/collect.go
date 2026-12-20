@@ -11,7 +11,7 @@ import (
 // vector. Disconnected active tensors contribute zeros. The destination
 // must be disjoint from all gradient source storage. All work finishes
 // before returning, so another execution stream may consume the result.
-func (t *Tape) CopyGradients(ctx context.Context, dst view.Vector[float64], xs []Tensor) error {
+func (t *TapeOf[T]) CopyGradients(ctx context.Context, dst view.Vector[T], xs []Tensor) error {
 	if err := t.check(ctx); err != nil {
 		return err
 	}
@@ -25,7 +25,7 @@ func (t *Tape) CopyGradients(ctx context.Context, dst view.Vector[float64], xs [
 		return autodiff.ErrDimension
 	}
 	n := 0
-	records := make([]*record, len(xs))
+	records := make([]*record[T], len(xs))
 	for i, x := range xs {
 		r, err := t.get(x)
 		if err != nil {
@@ -53,9 +53,9 @@ func (t *Tape) CopyGradients(ctx context.Context, dst view.Vector[float64], xs [
 			return t.fail(err)
 		}
 		if r.gradValid {
-			err = vo.CopyAsync(ctx, t.stream, d, r.grad)
+			err = t.vo.CopyAsync(ctx, t.stream, d, r.grad)
 		} else {
-			err = vo.FillAsync(ctx, t.stream, d, 0)
+			err = t.vo.FillAsync(ctx, t.stream, d, 0)
 		}
 		if err != nil {
 			return t.fail(err)

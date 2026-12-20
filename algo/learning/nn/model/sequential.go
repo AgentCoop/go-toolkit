@@ -10,6 +10,7 @@ import (
 	"go-toolkit/algo/learning/loss"
 	"go-toolkit/algo/learning/nn/activation"
 	"go-toolkit/algo/learning/nn/initialization"
+	"go-toolkit/algo/learning/nn/layer"
 	"go-toolkit/algo/learning/nn/layer/linear"
 	"go-toolkit/algo/learning/nn/parameter"
 	ad "go-toolkit/algo/numeric/differentiation/autodiff/reverse/accelerated"
@@ -18,14 +19,8 @@ import (
 	"go-toolkit/ds/matrix/dense"
 )
 
-// Layer defines a reusable shape plan and differentiable computation.
-// Plan is called once at model construction. Forward must preserve the
-// sample dimension; params follow the plan's order. Layer specifications
-// must remain immutable for the lifetime of the model.
-type Layer interface {
-	Plan(in int) (out int, specs []parameter.Spec, err error)
-	Forward(ctx context.Context, t *ad.Tape, x ad.Tensor, params []ad.Tensor, training bool) (ad.Tensor, error)
-}
+// Layer is the shared model-independent layer contract.
+type Layer = layer.Layer
 type planned struct {
 	layer           Layer
 	out, start, end int
@@ -37,16 +32,24 @@ type Sequential struct {
 	input, output int
 	plans         []planned
 	params        *parameter.Store
+	seed          uint64
+	closed        bool
+	closeErr      error
 }
 
-func NewSequential(ctx context.Context, e *compute.Execution, input int, seed int64, layers ...Layer) (*Sequential, error) {
+func NewSequential(ctx context.Context, e *compute.Execution, input int, seed int64, layers ...Layer) (result *Sequential, err error) {
 	if err := check.Context(ctx); err != nil {
 		return nil, err
 	}
 	if input < 1 || len(layers) == 0 {
 		return nil, learning.ErrDimension
 	}
-	m := &Sequential{input: input, output: input}
+	m := &Sequential{input: input, output: input, seed: uint64(seed)}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, m.Close())
+		}
+	}()
 	var specs []parameter.Spec
 	for i, l := range layers {
 		if l == nil {
@@ -69,6 +72,16 @@ func NewSequential(ctx context.Context, e *compute.Execution, input int, seed in
 			}
 			s.Name = fmt.Sprintf("layer.%d.%s", i, s.Name)
 			specs = append(specs, s)
+		}
+		if f, ok := l.(layer.Factory); ok {
+			bound, err := f.Bind(ctx, e, m.output)
+			if err != nil {
+				return nil, fmt.Errorf("layer %d: %w", i, err)
+			}
+			if bound == nil {
+				return nil, learning.ErrInvalidOption
+			}
+			l = bound
 		}
 		m.plans = append(m.plans, planned{l, out, start, len(specs)})
 		m.output = out
@@ -99,7 +112,7 @@ func (m *Sequential) Parameters() *parameter.Store {
 	return m.params
 }
 func (m *Sequential) Execution() *compute.Execution {
-	if m == nil {
+	if m == nil || m.closed || m.params == nil {
 		return nil
 	}
 	return m.params.Execution()
@@ -108,7 +121,19 @@ func (m *Sequential) Close() error {
 	if m == nil {
 		return nil
 	}
-	return m.params.Close()
+	if m.closed {
+		return m.closeErr
+	}
+	m.closed = true
+	for _, p := range m.plans {
+		if l, ok := p.layer.(layer.Stateful); ok {
+			m.closeErr = errors.Join(m.closeErr, l.Close())
+		}
+	}
+	if m.params != nil {
+		m.closeErr = errors.Join(m.closeErr, m.params.Close())
+	}
+	return m.closeErr
 }
 
 // Pass contains the output and leaf tensors in parameter layout order.

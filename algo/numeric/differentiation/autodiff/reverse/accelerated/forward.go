@@ -4,11 +4,10 @@ import (
 	"context"
 	"go-toolkit/algo/numeric/differentiation/autodiff"
 	"go-toolkit/algo/numeric/differentiation/autodiff/rule"
-	"math"
 )
 
 // Unary records an elementwise operation. The Pow exponent is constant.
-func (t *Tape) Unary(ctx context.Context, op rule.Unary, x Tensor, p float64) (Tensor, error) {
+func (t *TapeOf[T]) Unary(ctx context.Context, op rule.Unary, x Tensor, p float64) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -19,7 +18,7 @@ func (t *Tape) Unary(ctx context.Context, op rule.Unary, x Tensor, p float64) (T
 	if op > rule.Pow {
 		return Tensor{}, autodiff.ErrOperation
 	}
-	if op == rule.Pow && (math.IsNaN(p) || math.IsInf(p, 0)) {
+	if op == rule.Pow && !finiteCast[T](p) {
 		return Tensor{}, autodiff.ErrNonFinite
 	}
 	r, err := t.allocate(ctx, a.rows, a.cols, a.active, unary)
@@ -30,31 +29,31 @@ func (t *Tape) Unary(ctx context.Context, op rule.Unary, x Tensor, p float64) (T
 	v, s := r.value, t.stream
 	switch op {
 	case rule.Neg:
-		err = eo.NegAsync(ctx, s, v, a.value)
+		err = t.eo.NegAsync(ctx, s, v, a.value)
 	case rule.Square:
-		err = eo.SquareAsync(ctx, s, v, a.value)
+		err = t.eo.SquareAsync(ctx, s, v, a.value)
 	case rule.Exp:
-		err = eo.ExpAsync(ctx, s, v, a.value)
+		err = t.eo.ExpAsync(ctx, s, v, a.value)
 	case rule.Log:
-		err = eo.LogAsync(ctx, s, v, a.value)
+		err = t.eo.LogAsync(ctx, s, v, a.value)
 	case rule.Sqrt:
-		err = eo.SqrtAsync(ctx, s, v, a.value)
+		err = t.eo.SqrtAsync(ctx, s, v, a.value)
 	case rule.Sin:
-		err = eo.SinAsync(ctx, s, v, a.value)
+		err = t.eo.SinAsync(ctx, s, v, a.value)
 	case rule.Cos:
-		err = eo.CosAsync(ctx, s, v, a.value)
+		err = t.eo.CosAsync(ctx, s, v, a.value)
 	case rule.Tanh:
-		err = eo.TanhAsync(ctx, s, v, a.value)
+		err = t.eo.TanhAsync(ctx, s, v, a.value)
 	case rule.Sigmoid:
-		err = eo.SigmoidAsync(ctx, s, v, a.value)
+		err = t.eo.SigmoidAsync(ctx, s, v, a.value)
 	case rule.ReLU:
-		err = eo.ReLUAsync(ctx, s, v, a.value)
+		err = t.eo.ReLUAsync(ctx, s, v, a.value)
 	case rule.Softplus:
-		err = eo.SoftplusAsync(ctx, s, v, a.value)
+		err = t.eo.SoftplusAsync(ctx, s, v, a.value)
 	case rule.Abs:
-		err = eo.AbsAsync(ctx, s, v, a.value)
+		err = t.eo.AbsAsync(ctx, s, v, a.value)
 	case rule.Pow:
-		err = eo.PowAsync(ctx, s, v, a.value, p)
+		err = t.eo.PowAsync(ctx, s, v, a.value, T(p))
 	}
 	if err != nil {
 		return Tensor{}, t.fail(err)
@@ -62,7 +61,7 @@ func (t *Tape) Unary(ctx context.Context, op rule.Unary, x Tensor, p float64) (T
 	return t.makeRecord(ctx, r, x)
 }
 
-func (t *Tape) Binary(ctx context.Context, op rule.Binary, x, y Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Binary(ctx context.Context, op rule.Binary, x, y Tensor) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -88,13 +87,13 @@ func (t *Tape) Binary(ctx context.Context, op rule.Binary, x, y Tensor) (Tensor,
 	v, s := r.value, t.stream
 	switch op {
 	case rule.Add:
-		err = eo.AddAsync(ctx, s, v, a.value, b.value)
+		err = t.eo.AddAsync(ctx, s, v, a.value, b.value)
 	case rule.Sub:
-		err = eo.SubAsync(ctx, s, v, a.value, b.value)
+		err = t.eo.SubAsync(ctx, s, v, a.value, b.value)
 	case rule.Mul:
-		err = eo.MulAsync(ctx, s, v, a.value, b.value)
+		err = t.eo.MulAsync(ctx, s, v, a.value, b.value)
 	case rule.Div:
-		err = eo.DivAsync(ctx, s, v, a.value, b.value)
+		err = t.eo.DivAsync(ctx, s, v, a.value, b.value)
 	}
 	if err != nil {
 		return Tensor{}, t.fail(err)
@@ -102,38 +101,38 @@ func (t *Tape) Binary(ctx context.Context, op rule.Binary, x, y Tensor) (Tensor,
 	return t.makeRecord(ctx, r, x, y)
 }
 
-func (t *Tape) Add(ctx context.Context, x, y Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Add(ctx context.Context, x, y Tensor) (Tensor, error) {
 	return t.Binary(ctx, rule.Add, x, y)
 }
-func (t *Tape) Sub(ctx context.Context, x, y Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Sub(ctx context.Context, x, y Tensor) (Tensor, error) {
 	return t.Binary(ctx, rule.Sub, x, y)
 }
-func (t *Tape) Mul(ctx context.Context, x, y Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Mul(ctx context.Context, x, y Tensor) (Tensor, error) {
 	return t.Binary(ctx, rule.Mul, x, y)
 }
-func (t *Tape) Div(ctx context.Context, x, y Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Div(ctx context.Context, x, y Tensor) (Tensor, error) {
 	return t.Binary(ctx, rule.Div, x, y)
 }
-func (t *Tape) Square(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Square(ctx context.Context, x Tensor) (Tensor, error) {
 	return t.Unary(ctx, rule.Square, x, 0)
 }
-func (t *Tape) ReLU(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) ReLU(ctx context.Context, x Tensor) (Tensor, error) {
 	return t.Unary(ctx, rule.ReLU, x, 0)
 }
-func (t *Tape) Sigmoid(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Sigmoid(ctx context.Context, x Tensor) (Tensor, error) {
 	return t.Unary(ctx, rule.Sigmoid, x, 0)
 }
-func (t *Tape) Tanh(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Tanh(ctx context.Context, x Tensor) (Tensor, error) {
 	return t.Unary(ctx, rule.Tanh, x, 0)
 }
-func (t *Tape) Exp(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Exp(ctx context.Context, x Tensor) (Tensor, error) {
 	return t.Unary(ctx, rule.Exp, x, 0)
 }
-func (t *Tape) Log(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Log(ctx context.Context, x Tensor) (Tensor, error) {
 	return t.Unary(ctx, rule.Log, x, 0)
 }
 
-func (t *Tape) Scale(ctx context.Context, x Tensor, p float64) (Tensor, error) {
+func (t *TapeOf[T]) Scale(ctx context.Context, x Tensor, p float64) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -141,7 +140,7 @@ func (t *Tape) Scale(ctx context.Context, x Tensor, p float64) (Tensor, error) {
 	if err != nil {
 		return Tensor{}, err
 	}
-	if math.IsNaN(p) || math.IsInf(p, 0) {
+	if !finiteCast[T](p) {
 		return Tensor{}, autodiff.ErrNonFinite
 	}
 	r, err := t.allocate(ctx, a.rows, a.cols, a.active, scale)
@@ -149,15 +148,15 @@ func (t *Tape) Scale(ctx context.Context, x Tensor, p float64) (Tensor, error) {
 		return Tensor{}, err
 	}
 	r.p = p
-	if err = vo.CopyAsync(ctx, t.stream, r.value, a.value); err != nil {
+	if err = t.vo.CopyAsync(ctx, t.stream, r.value, a.value); err != nil {
 		return Tensor{}, t.fail(err)
 	}
-	if err = vo.ScaleAsync(ctx, t.stream, r.value, p); err != nil {
+	if err = t.vo.ScaleAsync(ctx, t.stream, r.value, T(p)); err != nil {
 		return Tensor{}, t.fail(err)
 	}
 	return t.makeRecord(ctx, r, x)
 }
-func (t *Tape) aggregate(ctx context.Context, x Tensor, op operation) (Tensor, error) {
+func (t *TapeOf[T]) aggregate(ctx context.Context, x Tensor, op operation) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -170,19 +169,23 @@ func (t *Tape) aggregate(ctx context.Context, x Tensor, op operation) (Tensor, e
 		return Tensor{}, err
 	}
 	if op == mean {
-		err = ro.MeanAsync(ctx, t.stream, r.value, a.value)
+		err = t.ro.MeanAsync(ctx, t.stream, r.value, a.value)
 	} else {
-		err = ro.SumAsync(ctx, t.stream, r.value, a.value)
+		err = t.ro.SumAsync(ctx, t.stream, r.value, a.value)
 	}
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}
 	return t.makeRecord(ctx, r, x)
 }
-func (t *Tape) Sum(ctx context.Context, x Tensor) (Tensor, error)  { return t.aggregate(ctx, x, sum) }
-func (t *Tape) Mean(ctx context.Context, x Tensor) (Tensor, error) { return t.aggregate(ctx, x, mean) }
+func (t *TapeOf[T]) Sum(ctx context.Context, x Tensor) (Tensor, error) {
+	return t.aggregate(ctx, x, sum)
+}
+func (t *TapeOf[T]) Mean(ctx context.Context, x Tensor) (Tensor, error) {
+	return t.aggregate(ctx, x, mean)
+}
 
-func (t *Tape) MatMul(ctx context.Context, x, y Tensor) (Tensor, error) {
+func (t *TapeOf[T]) MatMul(ctx context.Context, x, y Tensor) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -201,13 +204,13 @@ func (t *Tape) MatMul(ctx context.Context, x, y Tensor) (Tensor, error) {
 	if err != nil {
 		return Tensor{}, err
 	}
-	err = lo.GEMMAsync(ctx, t.stream, matrix(r.value, r.rows, r.cols), matrix(a.value, a.rows, a.cols), matrix(b.value, b.rows, b.cols), 1, 0)
+	err = t.lo.GEMMAsync(ctx, t.stream, matrix(r.value, r.rows, r.cols), matrix(a.value, a.rows, a.cols), matrix(b.value, b.rows, b.cols), 1, 0)
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}
 	return t.makeRecord(ctx, r, x, y)
 }
-func (t *Tape) Transpose(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) Transpose(ctx context.Context, x Tensor) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -219,7 +222,7 @@ func (t *Tape) Transpose(ctx context.Context, x Tensor) (Tensor, error) {
 	if err != nil {
 		return Tensor{}, err
 	}
-	err = lo.TransposeCopyAsync(ctx, t.stream, matrix(r.value, r.rows, r.cols), matrix(a.value, a.rows, a.cols))
+	err = t.lo.TransposeCopyAsync(ctx, t.stream, matrix(r.value, r.rows, r.cols), matrix(a.value, a.rows, a.cols))
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}
@@ -228,7 +231,7 @@ func (t *Tape) Transpose(ctx context.Context, x Tensor) (Tensor, error) {
 
 // AddBias broadcasts a 1-by-P row over the N-by-P input. This is a specific
 // row broadcast for dense affine layers, not a general broadcasting API.
-func (t *Tape) AddBias(ctx context.Context, x, bias Tensor) (Tensor, error) {
+func (t *TapeOf[T]) AddBias(ctx context.Context, x, bias Tensor) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -251,10 +254,10 @@ func (t *Tape) AddBias(ctx context.Context, x, bias Tensor) (Tensor, error) {
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}
-	if err = vo.CopyAsync(ctx, t.stream, r.value, a.value); err != nil {
+	if err = t.vo.CopyAsync(ctx, t.stream, r.value, a.value); err != nil {
 		return Tensor{}, t.fail(err)
 	}
-	err = lo.GEMMAsync(ctx, t.stream, matrix(r.value, r.rows, r.cols), matrix(ones, a.rows, 1), matrix(b.value, b.rows, b.cols), 1, 1)
+	err = t.lo.GEMMAsync(ctx, t.stream, matrix(r.value, r.rows, r.cols), matrix(ones, a.rows, 1), matrix(b.value, b.rows, b.cols), 1, 1)
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}
@@ -262,7 +265,7 @@ func (t *Tape) AddBias(ctx context.Context, x, bias Tensor) (Tensor, error) {
 }
 
 // SumRows reduces an N-by-P matrix to a 1-by-P vector.
-func (t *Tape) SumRows(ctx context.Context, x Tensor) (Tensor, error) {
+func (t *TapeOf[T]) SumRows(ctx context.Context, x Tensor) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -278,7 +281,7 @@ func (t *Tape) SumRows(ctx context.Context, x Tensor) (Tensor, error) {
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}
-	err = lo.GEMMAsync(ctx, t.stream, matrix(r.value, 1, a.cols), matrix(ones, 1, a.rows), matrix(a.value, a.rows, a.cols), 1, 0)
+	err = t.lo.GEMMAsync(ctx, t.stream, matrix(r.value, 1, a.cols), matrix(ones, 1, a.rows), matrix(a.value, a.rows, a.cols), 1, 0)
 	if err != nil {
 		return Tensor{}, t.fail(err)
 	}

@@ -1,4 +1,4 @@
-// Package accelerated records dense float64 computations and differentiates
+// Package accelerated records dense float32 and float64 computations and differentiates
 // them on a caller-selected compute CPU/CUDA device via typed operations.
 package accelerated
 
@@ -15,6 +15,7 @@ import (
 	"go-toolkit/compute/ops/elementwise"
 	"go-toolkit/compute/ops/linalg"
 	"go-toolkit/compute/ops/reduction"
+	"go-toolkit/compute/ops/tensor"
 	"go-toolkit/compute/ops/vector"
 	"go-toolkit/compute/view"
 )
@@ -43,40 +44,74 @@ const (
 	sumRows
 	addScalar
 	logSoftmax
+	reshape
+	sliceFlat
+	remap
+	concatCols
+	rowReduce
+	broadcastRow
+	batchMatMul
 )
 
-type record struct {
-	value, grad       view.Vector[float64]
+type record[T Real] struct {
+	value, grad       view.Vector[T]
 	rows, cols        int
 	active, gradValid bool
 	op                operation
 	u                 rule.Unary
 	b                 rule.Binary
 	p                 float64
+	start             int
+	rowKind           tensor.RowKind
+	batch             batchShape
+	offsets, indices  view.Vector[int32]
 }
 
 // Tape owns a private ordered stream, intermediate values and gradients.
 // It is not concurrency-safe. Forward methods enqueue work; Backward/VJP
 // synchronize once and publish gradients only after successful validation.
 // Call Close to drain work and release storage, even after errors.
-type Tape struct {
+type TapeOf[T Real] struct {
+	vo               vector.Operations[T]
+	eo               elementwise.Operations[T]
+	lo               linalg.Operations[T]
+	ro               reduction.Operations[T]
+	to               tensor.Operations[T]
 	w                *resident.Workspace
+	meta             *resident.Workspace
+	planW            *resident.Workspace
+	plans            map[remapKey]remapPlan
+	planBytes        int
+	pending          []blendUpdate[T]
+	pool             map[int][]view.Vector[T]
+	used             map[int]int
 	stream           *compute.Stream
-	graph            dag.Tape[*record]
-	temps            map[[2]int]view.Vector[float64]
-	ones             map[int]view.Vector[float64]
-	gradients        []*record
+	graph            dag.Tape[*record[T]]
+	temps            map[[2]int]view.Vector[T]
+	ones             map[int]view.Vector[T]
+	gradients        []*record[T]
 	flags            view.Vector[int64]
 	ready, closed    bool
+	rng              uint64
 	broken, closeErr error
 }
 
-var vo = vector.Float64()
-var eo = elementwise.Float64()
-var lo = linalg.Float64()
-var ro = reduction.Float64()
+// Real is the supported numerical precision.
+type Real interface{ float32 | float64 }
+
+// Tape preserves the original float64 API.
+type Tape = TapeOf[float64]
+
+// Tape32 is the float32 specialization of the same reverse-mode engine.
+type Tape32 = TapeOf[float32]
 
 func New(ctx context.Context, e *compute.Execution) (*Tape, error) {
+	return newTape(ctx, e, vector.Float64(), elementwise.Float64(), linalg.Float64(), reduction.Float64(), tensor.Float64())
+}
+func NewFloat32(ctx context.Context, e *compute.Execution) (*Tape32, error) {
+	return newTape(ctx, e, vector.Float32(), elementwise.Float32(), linalg.Float32(), reduction.Float32(), tensor.Float32())
+}
+func newTape[T Real](ctx context.Context, e *compute.Execution, vo vector.Operations[T], eo elementwise.Operations[T], lo linalg.Operations[T], ro reduction.Operations[T], to tensor.Operations[T]) (*TapeOf[T], error) {
 	if ctx == nil {
 		return nil, autodiff.ErrContext
 	}
@@ -88,10 +123,18 @@ func New(ctx context.Context, e *compute.Execution) (*Tape, error) {
 	if err != nil {
 		return nil, errors.Join(err, w.Close())
 	}
-	return &Tape{w: w, stream: s, temps: make(map[[2]int]view.Vector[float64]), ones: make(map[int]view.Vector[float64])}, nil
+	meta, err := resident.New(ctx, e)
+	if err != nil {
+		return nil, errors.Join(err, s.Close(), w.Close())
+	}
+	planW, err := resident.New(ctx, e)
+	if err != nil {
+		return nil, errors.Join(err, meta.Close(), s.Close(), w.Close())
+	}
+	return &TapeOf[T]{planW: planW, plans: make(map[remapKey]remapPlan), vo: vo, eo: eo, lo: lo, ro: ro, to: to, w: w, meta: meta, pool: make(map[int][]view.Vector[T]), used: make(map[int]int), stream: s, temps: make(map[[2]int]view.Vector[T]), ones: make(map[int]view.Vector[T])}, nil
 }
 
-func (t *Tape) Close() error {
+func (t *TapeOf[T]) Close() error {
 	if t == nil {
 		return nil
 	}
@@ -105,6 +148,16 @@ func (t *Tape) Close() error {
 	if t.w != nil {
 		t.closeErr = errors.Join(t.closeErr, t.w.Close())
 	}
+	if t.meta != nil {
+		t.closeErr = errors.Join(t.closeErr, t.meta.Close())
+	}
+	if t.planW != nil {
+		t.closeErr = errors.Join(t.closeErr, t.planW.Close())
+	}
+	t.plans = nil
+	t.pending = nil
+	t.pool = nil
+	t.used = nil
 	t.graph.Reset()
 	t.temps = nil
 	t.ones = nil
@@ -113,7 +166,7 @@ func (t *Tape) Close() error {
 	return t.closeErr
 }
 
-func (t *Tape) check(ctx context.Context) error {
+func (t *TapeOf[T]) check(ctx context.Context) error {
 	if t == nil || t.closed || t.w == nil {
 		return autodiff.ErrClosed
 	}
@@ -125,19 +178,23 @@ func (t *Tape) check(ctx context.Context) error {
 	}
 	return ctx.Err()
 }
-func (t *Tape) fail(err error) error {
+func (t *TapeOf[T]) fail(err error) error {
 	if err != nil {
 		t.broken = err
 		t.ready = false
 	}
 	return err
 }
+func finiteCast[T Real](p float64) bool {
+	v := float64(T(p))
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
 func shape(rows, cols int) bool {
 	return rows > 0 && cols > 0 && rows <= math.MaxInt/cols && rows*cols <= math.MaxInt/8
 }
 
 // Execution returns the caller-selected execution while the tape is open.
-func (t *Tape) Execution() *compute.Execution {
+func (t *TapeOf[T]) Execution() *compute.Execution {
 	if t == nil || t.closed || t.w == nil {
 		return nil
 	}
@@ -145,15 +202,15 @@ func (t *Tape) Execution() *compute.Execution {
 }
 
 // Validate checks an existing tensor without synchronizing the stream.
-func (t *Tape) Validate(ctx context.Context, x Tensor) error {
+func (t *TapeOf[T]) Validate(ctx context.Context, x Tensor) error {
 	if err := t.check(ctx); err != nil {
 		return err
 	}
 	_, err := t.get(x)
 	return err
 }
-func (t *Tape) get(v Tensor) (*record, error) { return t.graph.Value(v.id) }
-func (t *Tape) makeRecord(ctx context.Context, r *record, parents ...Tensor) (Tensor, error) {
+func (t *TapeOf[T]) get(v Tensor) (*record[T], error) { return t.graph.Value(v.id) }
+func (t *TapeOf[T]) makeRecord(ctx context.Context, r *record[T], parents ...Tensor) (Tensor, error) {
 	ids := make([]dag.ID, len(parents))
 	for i, p := range parents {
 		ids[i] = p.id
@@ -165,42 +222,42 @@ func (t *Tape) makeRecord(ctx context.Context, r *record, parents ...Tensor) (Te
 	t.ready = false
 	return Tensor{id, r.rows, r.cols}, nil
 }
-func (t *Tape) allocate(ctx context.Context, rows, cols int, active bool, op operation) (*record, error) {
+func (t *TapeOf[T]) allocate(ctx context.Context, rows, cols int, active bool, op operation) (*record[T], error) {
 	if !shape(rows, cols) {
 		return nil, autodiff.ErrDimension
 	}
-	v, err := resident.Alloc[float64](ctx, t.w, rows*cols)
+	v, err := t.allocateValue(ctx, rows*cols)
 	if err != nil {
 		return nil, t.fail(err)
 	}
-	return &record{value: v, rows: rows, cols: cols, active: active, op: op}, nil
+	return &record[T]{value: v, rows: rows, cols: cols, active: active, op: op}, nil
 }
-func (t *Tape) temp(ctx context.Context, n, slot int) (view.Vector[float64], error) {
+func (t *TapeOf[T]) temp(ctx context.Context, n, slot int) (view.Vector[T], error) {
 	key := [2]int{n, slot}
 	if v, ok := t.temps[key]; ok {
 		return v, nil
 	}
-	v, err := resident.Alloc[float64](ctx, t.w, n)
+	v, err := resident.Alloc[T](ctx, t.w, n)
 	if err == nil {
 		t.temps[key] = v
 	}
 	return v, err
 }
-func (t *Tape) oneVector(ctx context.Context, n int) (view.Vector[float64], error) {
+func (t *TapeOf[T]) oneVector(ctx context.Context, n int) (view.Vector[T], error) {
 	if v, ok := t.ones[n]; ok {
 		return v, nil
 	}
-	v, err := resident.Alloc[float64](ctx, t.w, n)
+	v, err := resident.Alloc[T](ctx, t.w, n)
 	if err != nil {
 		return v, err
 	}
-	if err = vo.FillAsync(ctx, t.stream, v, 1); err != nil {
+	if err = t.vo.FillAsync(ctx, t.stream, v, 1); err != nil {
 		return v, err
 	}
 	t.ones[n] = v
 	return v, nil
 }
-func matrix(v view.Vector[float64], r, c int) view.Matrix[float64] {
+func matrix[T Real](v view.Vector[T], r, c int) view.Matrix[T] {
 	// Shapes and contiguity are checked before recording. If borrowed
 	// storage has expired, return an invalid view for typed-op validation
 	// instead of panicking on a lifecycle error.
@@ -210,7 +267,7 @@ func matrix(v view.Vector[float64], r, c int) view.Matrix[float64] {
 
 // Input explicitly copies a host row-major slice to tape-owned storage.
 // Input with requiresGrad=false is a constant.
-func (t *Tape) Input(ctx context.Context, rows, cols int, data []float64, requiresGrad bool) (Tensor, error) {
+func (t *TapeOf[T]) Input(ctx context.Context, rows, cols int, data []T, requiresGrad bool) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -218,7 +275,7 @@ func (t *Tape) Input(ctx context.Context, rows, cols int, data []float64, requir
 		return Tensor{}, autodiff.ErrDimension
 	}
 	for _, v := range data {
-		if math.IsNaN(v) || math.IsInf(v, 0) {
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
 			return Tensor{}, autodiff.ErrNonFinite
 		}
 	}
@@ -236,7 +293,7 @@ func (t *Tape) Input(ctx context.Context, rows, cols int, data []float64, requir
 // Borrow records a contiguous same-device vector without copying. The caller
 // must keep storage live and immutable until the tape has finished all uses;
 // order previous external writes before calling Borrow.
-func (t *Tape) Borrow(ctx context.Context, rows, cols int, v view.Vector[float64], requiresGrad bool) (Tensor, error) {
+func (t *TapeOf[T]) Borrow(ctx context.Context, rows, cols int, v view.Vector[T], requiresGrad bool) (Tensor, error) {
 	if err := t.check(ctx); err != nil {
 		return Tensor{}, err
 	}
@@ -246,12 +303,12 @@ func (t *Tape) Borrow(ctx context.Context, rows, cols int, v view.Vector[float64
 	if !shape(rows, cols) || v.Len() != rows*cols || !v.IsContiguous() {
 		return Tensor{}, autodiff.ErrDimension
 	}
-	return t.makeRecord(ctx, &record{value: v, rows: rows, cols: cols, active: requiresGrad, op: leaf})
+	return t.makeRecord(ctx, &record[T]{value: v, rows: rows, cols: cols, active: requiresGrad, op: leaf})
 }
 
 // Wait drains the forward stream. On a submission/deferred error the tape
 // is unusable; Close still drains work and releases allocations.
-func (t *Tape) Wait(ctx context.Context) error {
+func (t *TapeOf[T]) Wait(ctx context.Context) error {
 	if err := t.check(ctx); err != nil {
 		return err
 	}
@@ -259,21 +316,21 @@ func (t *Tape) Wait(ctx context.Context) error {
 }
 
 // Value returns a borrowed read-only value view after synchronization.
-// It remains valid until Close (or the owner of borrowed input frees it).
-func (t *Tape) Value(ctx context.Context, x Tensor) (view.Vector[float64], error) {
+// It remains valid until Reset or Close (or the owner of borrowed input frees it).
+func (t *TapeOf[T]) Value(ctx context.Context, x Tensor) (view.Vector[T], error) {
 	if err := t.check(ctx); err != nil {
-		return view.Vector[float64]{}, err
+		return view.Vector[T]{}, err
 	}
 	r, err := t.get(x)
 	if err != nil {
-		return view.Vector[float64]{}, err
+		return view.Vector[T]{}, err
 	}
 	if err = t.Wait(ctx); err != nil {
-		return view.Vector[float64]{}, err
+		return view.Vector[T]{}, err
 	}
 	return r.value, nil
 }
-func (t *Tape) Values(ctx context.Context, x Tensor) ([]float64, error) {
+func (t *TapeOf[T]) Values(ctx context.Context, x Tensor) ([]T, error) {
 	v, err := t.Value(ctx, x)
 	if err != nil {
 		return nil, err
@@ -283,21 +340,21 @@ func (t *Tape) Values(ctx context.Context, x Tensor) ([]float64, error) {
 
 // Gradient returns a resident, read-only view after a successful Backward
 // or VJP. Unreachable or constant nodes return ErrNoGradient. It is valid
-// until another backward pass or Close; callers must not mutate it.
-func (t *Tape) Gradient(x Tensor) (view.Vector[float64], error) {
+// until another backward pass, Reset or Close; callers must not mutate it.
+func (t *TapeOf[T]) Gradient(x Tensor) (view.Vector[T], error) {
 	if t == nil || t.closed || t.w == nil {
-		return view.Vector[float64]{}, autodiff.ErrClosed
+		return view.Vector[T]{}, autodiff.ErrClosed
 	}
 	r, err := t.get(x)
 	if err != nil {
-		return view.Vector[float64]{}, err
+		return view.Vector[T]{}, err
 	}
 	if !t.ready || !r.gradValid {
-		return view.Vector[float64]{}, autodiff.ErrNoGradient
+		return view.Vector[T]{}, autodiff.ErrNoGradient
 	}
 	return r.grad, nil
 }
-func (t *Tape) Gradients(ctx context.Context, x Tensor) ([]float64, error) {
+func (t *TapeOf[T]) Gradients(ctx context.Context, x Tensor) ([]T, error) {
 	if err := t.check(ctx); err != nil {
 		return nil, err
 	}

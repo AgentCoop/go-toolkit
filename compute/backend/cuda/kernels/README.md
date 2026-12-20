@@ -41,7 +41,7 @@ kernels/
 ```
 
 Only implemented domains have directories. Future kernels can introduce
-spectral transforms, histograms, tensor algebra, stencil, convolution, interpolation,
+spectral transforms, histograms, specialized tensor algebra, stencil, convolution, interpolation,
 graph and geometry domains as needed.
 
 ## Domain ownership
@@ -53,15 +53,15 @@ graph and geometry domains as needed.
 | `blas/level3` | GEMM, SYMM, HEMM, SYRK, SYR2K, HERK, HER2K, TRMM, TRSM and validation | `gemm.py`, `products.cuh`, `solve.cuh`, `validation.cuh` | 46 |
 | `lapack` | LU, Cholesky, triangular inverse, QR/LQ, pivoted QR, least squares, Hermitian eigenproblem, SVD | `direct.cuh`, `householder.cuh`, `spectral.cuh` | 81 |
 | `sparse` | SpMV, SpMM, CSR diagonal, sparse triangular solve | `products.py`, `diagonal.cuh`, `triangular.cuh` | 8 |
-| `elementwise` | Arithmetic, math, predicates, masks, conditional selection | `arithmetic.py`, `math.cuh`, `extended.cuh` | 53 |
-| `reduction` | Sum, product, mean, counts, statistics, extrema, normalization | `sum.py`, `extrema.py`, `normalize.cuh`, `statistics.cuh` | 42 |
+| `elementwise` | Arithmetic, math, predicates, masks, conditional selection | `arithmetic.py`, `math.cuh`, `extended.cuh` | 61 |
+| `reduction` | Sum, product, mean, counts, statistics, extrema, normalization | `sum.py`, `extrema.py`, `normalize.cuh`, `statistics.cuh`, `tensor_rows.cuh` | 54 |
 | `scan` | Tiled cooperative inclusive/exclusive and segmented scans | `prefix.cuh` | 8 |
 | `sorting` | Stable parallel merge passes for values and indices | `merge.cuh` | 12 |
 | `memory` | Fill | `fill.py` | 2 |
-| `indexing` | Gather, Scatter | `gather_scatter.cuh` | 4 |
+| `indexing` | Gather, Scatter, tensor mapping and adjoints | `gather_scatter.cuh`, `tensor_map.cuh` | 8 |
 | `convert` | FP32/FP64 conversion | `precision.cuh` | 2 |
-| `random` | Uniform, Normal | `distributions.cuh` | 4 |
-| **Total** | | | **378** |
+| `random` | Uniform, Normal, Dropout | `distributions.cuh`, `dropout.cuh` | 6 |
+| **Total** | | | **404** |
 
 BLAS operations take ownership over more generic categories: DOT lives in
 Level 1 even though its pattern is aggregation, and TRSM belongs to Level 3
