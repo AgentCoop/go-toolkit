@@ -65,7 +65,7 @@ This directory is organized by problem domain. The catalog below records the imp
 | `scheduling` | Round robin, weighted fair and deadline-based scheduling | Planned |
 | `limiter` | Token bucket, leaky bucket and sliding-window rate limiting | Planned |
 | `streaming` | Online estimation, HyperLogLog, Count-Min Sketch | Planned |
-| [`learning`](learning/README.md) | Classical machine learning, neural networks, data processing and model evaluation | Phase 1 implemented: regression, logistic regression, K-Means, PCA, preprocessing, loss and metrics |
+| [`learning`](learning/README.md) | Classical machine learning, neural networks, data processing and model evaluation | Phases 1–2 implemented: linear models, K-Means, PCA, preprocessing, metrics, KNN, Naive Bayes, CART, ensembles, SVM and density |
 
 ## Design guidelines
 

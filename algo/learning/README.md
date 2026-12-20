@@ -1,13 +1,14 @@
 # Machine learning
 
-Machine learning algorithms built in Go on the typed compute API. Phase 1
-implements data preparation, evaluation, linear models, K-Means and PCA.
-A `.gitkeep` marker still denotes a planned directory with no importable Go
-package. Other model families are planned.
+Machine learning algorithms built in Go. Phase 1 implements data preparation,
+evaluation, compute-backed linear models, K-Means and PCA. Phase 2 adds
+native classical models: nearest neighbors, Naive Bayes, CART, ensembles,
+SVM and density estimation. A `.gitkeep` marker denotes a planned directory
+with no importable Go package.
 
 ## Package organization
 
-| Package | Responsibility | Phase 1 status |
+| Package | Responsibility | Implementation status |
 | --- | --- | --- |
 | `data` | Dataset access, batch iteration, train/validation/test splits | Split, batches, selection |
 | `preprocessing` | Scaling, normalization, encoding and imputation | Standard/min-max scaling, L2 normalization, mean imputation, label/one-hot encoding |
@@ -16,16 +17,16 @@ package. Other model families are planned.
 | `metric` | Prediction, classification, clustering and ranking evaluation | MSE, MAE, RMSE, R², accuracy, binary confusion metrics, ROC-AUC |
 | `modelselection` | Cross-validation, model comparison and hyperparameter search | Planned |
 | `linear` | Linear, logistic, Ridge, Lasso, Elastic Net and generalized linear models | Ordinary/Ridge least squares, binary logistic regression |
-| `neighbors` | K-nearest neighbor and radius-based classification and regression | Planned |
-| `tree` | Decision trees for classification and regression | Planned |
-| `ensemble` | Bagging, Random Forest, Extra Trees, boosting and stacking | Planned |
-| `svm` | Linear and kernel support vector machines | Planned |
-| `bayes` | Naive Bayes classifiers | Planned |
+| `neighbors` | K-nearest neighbor and radius-based classification and regression | Exact KNN classification/regression, K-neighbor and radius queries |
+| `tree` | Decision trees for classification and regression | CART classification and regression |
+| `ensemble` | Bagging, Random Forest, Extra Trees, boosting and stacking | Random Forest classification/regression, squared-error gradient boosting; bagging via all features |
+| `svm` | Linear and kernel support vector machines | Binary linear and RBF C-SVM (SMO) |
+| `bayes` | Naive Bayes classifiers | Gaussian, Multinomial and Bernoulli Naive Bayes |
 | `gaussianprocess` | Gaussian process regression and classification | Planned |
 | `clustering` | K-Means, K-Medoids, DBSCAN, OPTICS, hierarchical and spectral clustering | K-Means, seeded k-means++, multiple restarts |
 | `decomposition` | PCA, kernel PCA, ICA, NMF and learned low-rank representations | PCA (centered thin SVD) |
 | `manifold` | t-SNE, UMAP, Isomap and locally linear embedding | Planned |
-| `density` | Kernel density estimation, mixture models and EM-based fitting | Planned |
+| `density` | Kernel density estimation, mixture models and EM-based fitting | Gaussian KDE, diagonal Gaussian mixture (EM) |
 | `anomaly` | Isolation Forest, Local Outlier Factor and anomaly scoring | Planned |
 | `sequence` | Hidden Markov models and conditional random fields | Planned |
 | `recommendation` | Collaborative filtering and recommender-specific models | Planned |
@@ -87,7 +88,7 @@ dependencies. Native implementations may omit compute entirely.
 All samples are rows and features are columns in a positive-dimensional
 `dense.Matrix[float64]`. Models are concrete fitted types, not generic
 estimator interfaces. They borrow no input storage, and fitted parameters
-are detached from device memory. Fit functions accept a caller-selected
+are detached from device memory. Phase 1 compute-backed fit functions accept a caller-selected
 `*compute.Execution`; no fitting function silently creates a runtime,
 changes devices or falls back to another backend. For host data, the fit
 function explicitly manages any uploads/downloads and device scratch.
@@ -138,6 +139,95 @@ Split uses a seeded permutation and no stratification; scalers, imputers
 and encoders return detached transformed data. Nonfinite numeric inputs are
 rejected except NaN treated as missing by MeanImputer.
 
+## Phase 2 API
+
+These classical implementations are native Go reference algorithms, not
+compute-dispatched wrappers. Fit methods take a context and the same owning
+row-major `dense.Matrix[float64]` input as Phase 1, but do not require a
+`*compute.Execution`. This avoids establishing a GPU runtime for
+branch-heavy algorithms and small problems. The algorithms do not mutate their
+inputs or retain borrowed storage. Prediction can be called concurrently on a
+fitted model; callers must not concurrently modify query input.
+
+| Package | Fit function | Method |
+| --- | --- | --- |
+| `neighbors` | `FitIndex(ctx, x, metric)` | Exact K-neighbors using a bounded heap; radius queries |
+| | `FitClassifier(ctx, x, labels, Options)` | KNN, uniform or inverse-distance votes |
+| | `FitRegressor(ctx, x, y, Options)` | KNN, weighted target mean |
+| `bayes` | `FitGaussian(ctx, x, labels, GaussianOptions)` | Empirical prior, feature means and floored population variances |
+| | `FitMultinomial(ctx, x, labels, CountOptions)` | Nonnegative counts, additive smoothing |
+| | `FitBernoulli(ctx, x, labels, CountOptions)` | Binary features, additive smoothing |
+| `tree` | `FitClassifier(ctx, x, labels, Options)` | CART, weighted Gini decrease |
+| | `FitRegressor(ctx, x, y, Options)` | CART, squared error reduction |
+| `ensemble` | `FitForestClassifier(ctx, x, labels, ForestOptions)` | Bootstrap CART, average leaf probabilities |
+| | `FitForestRegressor(ctx, x, y, ForestOptions)` | Bootstrap CART, average predictions |
+| | `FitGradientBoostingRegressor(ctx, x, y, BoostingOptions)` | Stage-wise residual trees, squared-error objective |
+| `svm` | `FitClassifier(ctx, x, labels, Options)` | Soft-margin binary C-SVM, linear or Gaussian RBF kernel |
+| `density` | `FitKDE(ctx, x, KDEOptions)` | Exact isotropic Gaussian KDE |
+| | `FitGaussianMixture(ctx, x, MixtureOptions)` | Diagonal-covariance Gaussian mixture, EM with seeded restarts |
+
+### Shapes and conventions
+
+- `x` contains N rows (samples), P columns (features). Predictions must have
+  the same P columns. Classification labels are arbitrary integers with
+  length N; regression targets are finite float64 values with length N.
+- `Predict` returns one label or target per input row. Multiclass
+  `PredictProba` returns an N-by-C matrix in sorted `Classes()` order.
+  Exact ties select the smallest label; SVM uses the positive class at zero
+  margin, and GMM uses the first component in a tie. SVM requires exactly
+  two classes and exposes margins rather than calibrated probabilities.
+- KNN supports Euclidean/Manhattan distance; equal distances favor smaller
+  original row indices. With inverse-distance weights, only exact matches
+  contribute when present. Radius search can return an empty result.
+- Naive Bayes and Gaussian mixtures normalize log likelihoods using
+  log-sum-exp. KDE and GMM provide `ScoreSamples` (natural log density)
+  and `Density` (density, not classification probability).
+- Gaussian-mixture probability columns correspond to component indices, not
+  class labels; their order is arbitrary. A zero-responsibility component
+  may remain at zero weight. SVM and GMM return a model with
+  `learning.ErrNoConvergence` if convergence is not achieved; inspect
+  `Stats()` on that model. Other training failures return errors.
+- Forests use independent seeded bootstrap draws and per-node random feature
+  subsets. `Workers=0` uses up to GOMAXPROCS workers, bounded by tree count;
+  `Workers=1` trains sequentially. Results are identical across worker
+  counts. Set `Tree.MaxFeatures` to P for classical bagging.
+- All models reject nonfinite inputs. Multinomial features must be
+  nonnegative and Bernoulli features binary. Fit preprocessing on training
+  data only; models do not implicitly standardize features.
+
+Example (no runtime or device setup needed):
+
+```go
+ctx := context.Background()
+x, err := dense.New(4, 2, []float64{-2, -1, -1, -2, 1, 2, 2, 1})
+if err != nil { return err }
+model, err := ensemble.FitForestClassifier(ctx, x, []int{0, 0, 1, 1},
+    ensemble.ForestOptions{Trees: 32, Seed: 42})
+if err != nil { return err }
+labels, err := model.Predict(x)
+if err != nil { return err }
+probabilities, err := model.PredictProba(x)
+```
+
+### Complexity and acceleration candidates
+
+| Family | Reference behavior | Natural acceleration target |
+| --- | --- | --- |
+| KNN | O(NP + N log K) per query, O(K) heap storage | Batched distances and top-k |
+| Naive Bayes | O(NP) fitting; O(CP) per query | Batched sufficient statistics and scores |
+| CART | Sorting feature candidates at each node, greedy recursive growth | Histogram/sketch-based split evaluation |
+| Forest | Independent bootstrapped trees, parallel CPU fitting | Batched histogram-based trees |
+| Gradient boosting | Sequential stages, CART residual regression | Histogram split evaluation |
+| SVM | O(N²P) dense Gram construction, O(N²) storage; O(N) per SMO update | Tiled Gram matrix and kernel cache; primal linear solver |
+| KDE | O(NP) per exact query | Batched distances, Gaussian transform and reduction |
+| GMM | O(NCP) per EM iteration for C components, O(NC) responsibilities | Batched log likelihoods, reductions and weighted statistics |
+
+Phase 2 intentionally does not implement GPU versions, approximate neighbor
+indices, radius-based estimators, boosting classifiers, Extra Trees, stacking,
+multiclass SVM/SVR, or full-covariance Gaussian mixtures. Those are follow-up
+extensions, not hidden backend fallbacks. Phase 3 will provide reusable
+differentiation and optimization foundations for future model training.
+
 ## Tests and benchmarks
 
 ```sh
@@ -145,10 +235,13 @@ go test ./algo/learning/... ./ds/matrix/dense
 CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 \
   go test -count=1 -run TestPhase1Backends ./algo/learning
 python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkPhase1Fit$' --benchtime 100ms --bench-count 3
+go test -count=1 -run '^TestPhase2' ./algo/learning
+python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkPhase2$' --benchtime 100ms --bench-count 3
 ```
 
 The [benchmark report](../../benchmarks/learning/README.md) records real
-CPU/CUDA fitting measurements, including transfers and workspace allocation.
+Phase 1 CPU/CUDA fitting measurements, including transfers and workspace
+allocation, and Phase 2 native CPU fitting and batched inference measurements.
 The current reference SVD implementations have limited parallelism;
 small problems or host-controlled iterations may favor CPU.
 
@@ -156,7 +249,9 @@ small problems or host-controlled iterations may favor CPU.
 
 1. **Implemented:** dataset splitting, preprocessing, metrics and loss functions; linear
    regression, binary logistic regression, K-Means and PCA.
-2. Classical model catalog: neighbors, Bayes, trees, ensembles, SVM and density.
+2. **Implemented (reference catalog):** exact neighbors, three Naive Bayes
+   variants, CART, Random Forest and gradient boosting regression, binary
+   C-SVM and Gaussian KDE/diagonal GMM.
 3. Automatic differentiation and stochastic optimization.
 4. Neural network fundamentals: parameters, layers, training and MLPs.
 5. Convolutional, recurrent and attention models; specialized kernels where
