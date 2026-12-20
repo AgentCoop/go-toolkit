@@ -1,7 +1,9 @@
 # Neural networks
 
 Reserved package structure for trainable models assembled from reusable layers.
-No neural network implementation or public API is provided yet.
+No neural network implementation or public API is provided yet. Phase 3
+provides the scalar and resident matrix automatic differentiation tape and
+stateful optimizers needed by Phase 4.
 
 | Package | Planned responsibility |
 | --- | --- |
@@ -23,6 +25,8 @@ No neural network implementation or public API is provided yet.
 Use the common [loss](../loss) and [metric](../metric) components, general
 [optimizers](../../optimization/README.md), and
 [automatic differentiation](../../numeric/differentiation/autodiff/README.md).
+Layers may record differentiable work with the resident reverse tape;
+training can pass its resident gradient views directly to the optimizer.
 Layers should express numerical work using typed compute operations and views
 rather than the dispatcher or backend-specific functions. Composed models
 can reuse layers instead of creating parallel implementations for each

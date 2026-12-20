@@ -1,0 +1,51 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/numeric/differentiation/autodiff
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase3Adam/N1024/Native-16  	   13905	      8269 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N1024/Native-16  	   14166	      8616 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N1024/Native-16  	   14407	      8441 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N1024/ComputeCPU-16         	    2239	     61685 ns/op	   12466 B/op	     159 allocs/op
+BenchmarkPhase3Adam/N1024/ComputeCPU-16         	    2262	     59615 ns/op	   12464 B/op	     159 allocs/op
+BenchmarkPhase3Adam/N1024/ComputeCPU-16         	    2241	     57716 ns/op	   12464 B/op	     159 allocs/op
+BenchmarkPhase3Adam/N1024/CUDA-16               	    1503	     84952 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N1024/CUDA-16               	    1592	     77335 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N1024/CUDA-16               	    1596	     77206 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N65536/Native-16            	     220	    535635 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N65536/Native-16            	     220	    541749 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N65536/Native-16            	     217	    550010 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N65536/ComputeCPU-16        	      68	   1806480 ns/op	   14516 B/op	     219 allocs/op
+BenchmarkPhase3Adam/N65536/ComputeCPU-16        	      66	   1738645 ns/op	   14508 B/op	     219 allocs/op
+BenchmarkPhase3Adam/N65536/ComputeCPU-16        	      66	   1810936 ns/op	   14450 B/op	     219 allocs/op
+BenchmarkPhase3Adam/N65536/CUDA-16              	     508	    225024 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N65536/CUDA-16              	     577	    216868 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N65536/CUDA-16              	     597	    200939 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N1048576/Native-16          	      10	  10352048 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N1048576/Native-16          	      10	  10362198 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N1048576/Native-16          	      10	  10456995 ns/op	       0 B/op	       0 allocs/op
+BenchmarkPhase3Adam/N1048576/ComputeCPU-16      	      10	  11332888 ns/op	   31256 B/op	     451 allocs/op
+BenchmarkPhase3Adam/N1048576/ComputeCPU-16      	       9	  11123696 ns/op	   24679 B/op	     434 allocs/op
+BenchmarkPhase3Adam/N1048576/ComputeCPU-16      	       9	  11378948 ns/op	   21329 B/op	     429 allocs/op
+BenchmarkPhase3Adam/N1048576/CUDA-16            	      42	   2915273 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N1048576/CUDA-16            	      40	   2909434 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Adam/N1048576/CUDA-16            	      40	   2902170 ns/op	   13240 B/op	     173 allocs/op
+BenchmarkPhase3Tape/N16/ComputeCPU-16           	    1999	     59132 ns/op	   64792 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N16/ComputeCPU-16           	    1917	     60045 ns/op	   64792 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N16/ComputeCPU-16           	    1861	     61109 ns/op	   64792 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N16/CUDA-16                 	     981	    120236 ns/op	   35512 B/op	     512 allocs/op
+BenchmarkPhase3Tape/N16/CUDA-16                 	     999	    128455 ns/op	   35512 B/op	     512 allocs/op
+BenchmarkPhase3Tape/N16/CUDA-16                 	     993	    124998 ns/op	   35512 B/op	     512 allocs/op
+BenchmarkPhase3Tape/N64/ComputeCPU-16           	     150	    793858 ns/op	  311320 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N64/ComputeCPU-16           	     141	    784938 ns/op	  311320 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N64/ComputeCPU-16           	     146	    812644 ns/op	  311320 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N64/CUDA-16                 	     678	    187025 ns/op	   35944 B/op	     521 allocs/op
+BenchmarkPhase3Tape/N64/CUDA-16                 	     662	    182257 ns/op	   35944 B/op	     521 allocs/op
+BenchmarkPhase3Tape/N64/CUDA-16                 	     661	    180646 ns/op	   35944 B/op	     521 allocs/op
+BenchmarkPhase3Tape/N128/ComputeCPU-16          	      22	   5022207 ns/op	 1098781 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N128/ComputeCPU-16          	      22	   4794720 ns/op	 1098781 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N128/ComputeCPU-16          	      24	   5061972 ns/op	 1098776 B/op	     407 allocs/op
+BenchmarkPhase3Tape/N128/CUDA-16                	     274	    410255 ns/op	   35944 B/op	     521 allocs/op
+BenchmarkPhase3Tape/N128/CUDA-16                	     290	    426893 ns/op	   35944 B/op	     521 allocs/op
+BenchmarkPhase3Tape/N128/CUDA-16                	     278	    418608 ns/op	   35944 B/op	     521 allocs/op
+PASS
+ok  	go-toolkit/algo/numeric/differentiation/autodiff	10.908s

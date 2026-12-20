@@ -81,3 +81,47 @@ candidates for batched distance/score kernels and accelerator integration;
 GPU acceleration has not yet been implemented for Phase 2.
 
 Raw timings and allocation counts: [phase2-native.txt](phase2-native.txt).
+
+## Phase 3: automatic differentiation and resident optimizer updates
+
+```sh
+CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 \
+  go test -run '^$' -bench '^BenchmarkPhase3' -benchmem -benchtime=100ms -count=3 \
+  ./algo/numeric/differentiation/autodiff
+```
+
+AMD Ryzen 7 8700F (16 Go scheduler threads), NVIDIA Quadro P2000,
+Go 1.24, Linux/amd64. Median of three measurements, milliseconds per operation.
+The parameters and gradients for Adam are preallocated, resident, and
+deterministically initialized. The native and compute-backed implementations
+run identical bias-corrected update equations, including finite-value checks.
+The device variants perform compact status readback and wait for parameter
+commit; runtime setup, parameter upload, optimizer construction and warm
+correctness checks are untimed.
+
+| Adam vector length | Native Go (ms) | Compute CPU (ms) | CUDA (ms) |
+| ---: | ---: | ---: | ---: |
+| 1,024 | 0.0084 | 0.0596 | 0.0773 |
+| 65,536 | 0.5417 | 1.8065 | 0.2169 |
+| 1,048,576 | 10.3622 | 11.3329 | 2.9094 |
+
+The reverse-mode tape benchmark uses an N-by-N input, weight matrix,
+row bias, affine transformation and mean squared output. It includes creation
+of a fresh tape, forward/backward work, finite validation and tape close.
+Inputs/weights/bias are resident before timing. No optimizer update or
+gradient download is timed. Warm correctness checks compare the primal
+loss against an independent native calculation.
+
+| Matrix side N | Compute CPU (ms) | CUDA (ms) | CPU/CUDA speedup |
+| ---: | ---: | ---: | ---: |
+| 16 | 0.0600 | 0.1250 | 0.48× |
+| 64 | 0.7939 | 0.1823 | 4.36× |
+| 128 | 5.0222 | 0.4186 | 12.00× |
+
+Dispatch overhead, individual composed kernels, per-tape workspace
+allocation and validation are included. Small vectors favor native Go;
+larger resident workloads can benefit from CUDA even without optimizer-specific
+fusion. These reference measurements are not a claim about all neural
+network architectures or devices.
+
+Raw timings and allocation counts: [phase3.txt](phase3.txt).

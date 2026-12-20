@@ -3,7 +3,9 @@
 Machine learning algorithms built in Go. Phase 1 implements data preparation,
 evaluation, compute-backed linear models, K-Means and PCA. Phase 2 adds
 native classical models: nearest neighbors, Naive Bayes, CART, ensembles,
-SVM and density estimation. A `.gitkeep` marker denotes a planned directory
+SVM and density estimation. Phase 3 implements general automatic
+differentiation and stateful stochastic optimization in the numerical
+and optimization packages, ready for neural network development. A `.gitkeep` marker denotes a planned directory
 with no importable Go package.
 
 ## Package organization
@@ -225,8 +227,9 @@ probabilities, err := model.PredictProba(x)
 Phase 2 intentionally does not implement GPU versions, approximate neighbor
 indices, radius-based estimators, boosting classifiers, Extra Trees, stacking,
 multiclass SVM/SVR, or full-covariance Gaussian mixtures. Those are follow-up
-extensions, not hidden backend fallbacks. Phase 3 will provide reusable
-differentiation and optimization foundations for future model training.
+extensions, not hidden backend fallbacks. Phase 3 provides reusable first-order
+[automatic differentiation](../numeric/differentiation/autodiff/README.md)
+and [stochastic optimization](../optimization/README.md) for future model training.
 
 ## Tests and benchmarks
 
@@ -237,11 +240,13 @@ CUDA_REQUIRE_GPU=1 CUDA_REQUIRE_NUMERICAL_PTX=1 \
 python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkPhase1Fit$' --benchtime 100ms --bench-count 3
 go test -count=1 -run '^TestPhase2' ./algo/learning
 python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkPhase2$' --benchtime 100ms --bench-count 3
+go test ./algo/numeric/differentiation/autodiff/... ./algo/optimization/stochastic/...
 ```
 
 The [benchmark report](../../benchmarks/learning/README.md) records real
 Phase 1 CPU/CUDA fitting measurements, including transfers and workspace
-allocation, and Phase 2 native CPU fitting and batched inference measurements.
+allocation, Phase 2 native CPU fitting and batched inference measurements,
+and Phase 3 resident autodiff/optimizer timings.
 The current reference SVD implementations have limited parallelism;
 small problems or host-controlled iterations may favor CPU.
 
@@ -252,7 +257,9 @@ small problems or host-controlled iterations may favor CPU.
 2. **Implemented (reference catalog):** exact neighbors, three Naive Bayes
    variants, CART, Random Forest and gradient boosting regression, binary
    C-SVM and Gaussian KDE/diagonal GMM.
-3. Automatic differentiation and stochastic optimization.
+3. **Implemented:** scalar forward/reverse AD, compute-backed dense matrix
+   reverse AD, native and resident SGD, momentum/Nesterov, AdaGrad, RMSProp
+   and Adam/AdamW.
 4. Neural network fundamentals: parameters, layers, training and MLPs.
 5. Convolutional, recurrent and attention models; specialized kernels where
    profiling indicates a benefit.
