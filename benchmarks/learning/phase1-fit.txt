@@ -1,0 +1,54 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase1Fit/Regression/N128P4/CPU-16     	      82	   1438060 ns/op	   20152 B/op	      99 allocs/op
+BenchmarkPhase1Fit/Regression/N128P4/CPU-16     	      81	   1427994 ns/op	   20152 B/op	      99 allocs/op
+BenchmarkPhase1Fit/Regression/N128P4/CPU-16     	      82	   1430548 ns/op	   20152 B/op	      99 allocs/op
+BenchmarkPhase1Fit/Regression/N128P4/CUDA-16    	      20	   5511145 ns/op	   13432 B/op	     158 allocs/op
+BenchmarkPhase1Fit/Regression/N128P4/CUDA-16    	      21	   5419516 ns/op	   13434 B/op	     158 allocs/op
+BenchmarkPhase1Fit/Regression/N128P4/CUDA-16    	      20	   5550117 ns/op	   13432 B/op	     158 allocs/op
+BenchmarkPhase1Fit/Logistic/N128P4/CPU-16       	     250	    479923 ns/op	  133856 B/op	    1484 allocs/op
+BenchmarkPhase1Fit/Logistic/N128P4/CPU-16       	     247	    488986 ns/op	  133857 B/op	    1484 allocs/op
+BenchmarkPhase1Fit/Logistic/N128P4/CPU-16       	     248	    477562 ns/op	  133856 B/op	    1484 allocs/op
+BenchmarkPhase1Fit/Logistic/N128P4/CUDA-16      	      54	   2374591 ns/op	  132509 B/op	    1905 allocs/op
+BenchmarkPhase1Fit/Logistic/N128P4/CUDA-16      	      42	   2486017 ns/op	  132504 B/op	    1905 allocs/op
+BenchmarkPhase1Fit/Logistic/N128P4/CUDA-16      	      50	   2395683 ns/op	  132504 B/op	    1905 allocs/op
+BenchmarkPhase1Fit/KMeans/N128P4/CPU-16         	    2271	     52956 ns/op	   31816 B/op	     123 allocs/op
+BenchmarkPhase1Fit/KMeans/N128P4/CPU-16         	    2259	     52519 ns/op	   31816 B/op	     123 allocs/op
+BenchmarkPhase1Fit/KMeans/N128P4/CPU-16         	    2018	     51488 ns/op	   31816 B/op	     123 allocs/op
+BenchmarkPhase1Fit/KMeans/N128P4/CUDA-16        	     775	    162351 ns/op	   24712 B/op	     153 allocs/op
+BenchmarkPhase1Fit/KMeans/N128P4/CUDA-16        	     735	    433865 ns/op	   24712 B/op	     153 allocs/op
+BenchmarkPhase1Fit/KMeans/N128P4/CUDA-16        	     706	    153151 ns/op	   24712 B/op	     153 allocs/op
+BenchmarkPhase1Fit/PCA/N128P4/CPU-16            	      72	   1676770 ns/op	   14728 B/op	      50 allocs/op
+BenchmarkPhase1Fit/PCA/N128P4/CPU-16            	      73	   1642881 ns/op	   14728 B/op	      50 allocs/op
+BenchmarkPhase1Fit/PCA/N128P4/CPU-16            	      72	   1668555 ns/op	   14728 B/op	      50 allocs/op
+BenchmarkPhase1Fit/PCA/N128P4/CUDA-16           	      22	   5619727 ns/op	    7568 B/op	      80 allocs/op
+BenchmarkPhase1Fit/PCA/N128P4/CUDA-16           	      19	   5554077 ns/op	    7568 B/op	      80 allocs/op
+BenchmarkPhase1Fit/PCA/N128P4/CUDA-16           	      21	   5409151 ns/op	    7568 B/op	      80 allocs/op
+BenchmarkPhase1Fit/Regression/N1024P8/CPU-16    	       2	  55595002 ns/op	  219448 B/op	      99 allocs/op
+BenchmarkPhase1Fit/Regression/N1024P8/CPU-16    	       2	  56796668 ns/op	  219448 B/op	      99 allocs/op
+BenchmarkPhase1Fit/Regression/N1024P8/CPU-16    	       2	  56695476 ns/op	  219448 B/op	      99 allocs/op
+BenchmarkPhase1Fit/Regression/N1024P8/CUDA-16   	       1	 223751142 ns/op	   82176 B/op	     158 allocs/op
+BenchmarkPhase1Fit/Regression/N1024P8/CUDA-16   	       1	 214138051 ns/op	   82176 B/op	     158 allocs/op
+BenchmarkPhase1Fit/Regression/N1024P8/CUDA-16   	       1	 216462038 ns/op	   82176 B/op	     158 allocs/op
+BenchmarkPhase1Fit/Logistic/N1024P8/CPU-16      	      22	   5068160 ns/op	  313552 B/op	    1744 allocs/op
+BenchmarkPhase1Fit/Logistic/N1024P8/CPU-16      	      24	   5034511 ns/op	  313552 B/op	    1744 allocs/op
+BenchmarkPhase1Fit/Logistic/N1024P8/CPU-16      	      22	   5121833 ns/op	  313552 B/op	    1744 allocs/op
+BenchmarkPhase1Fit/Logistic/N1024P8/CUDA-16     	      16	   6763098 ns/op	  230409 B/op	    2235 allocs/op
+BenchmarkPhase1Fit/Logistic/N1024P8/CUDA-16     	      18	   6832340 ns/op	  230408 B/op	    2235 allocs/op
+BenchmarkPhase1Fit/Logistic/N1024P8/CUDA-16     	      18	   7132373 ns/op	  230408 B/op	    2235 allocs/op
+BenchmarkPhase1Fit/KMeans/N1024P8/CPU-16        	     267	    431393 ns/op	  208056 B/op	     366 allocs/op
+BenchmarkPhase1Fit/KMeans/N1024P8/CPU-16        	     266	    414846 ns/op	  208056 B/op	     366 allocs/op
+BenchmarkPhase1Fit/KMeans/N1024P8/CPU-16        	     277	    426333 ns/op	  208056 B/op	     366 allocs/op
+BenchmarkPhase1Fit/KMeans/N1024P8/CUDA-16       	     195	    636618 ns/op	  137585 B/op	     432 allocs/op
+BenchmarkPhase1Fit/KMeans/N1024P8/CUDA-16       	     194	    619897 ns/op	  137584 B/op	     432 allocs/op
+BenchmarkPhase1Fit/KMeans/N1024P8/CUDA-16       	     187	    625926 ns/op	  137584 B/op	     432 allocs/op
+BenchmarkPhase1Fit/PCA/N1024P8/CPU-16           	       2	  66707508 ns/op	  200392 B/op	      50 allocs/op
+BenchmarkPhase1Fit/PCA/N1024P8/CPU-16           	       2	  66149180 ns/op	  200392 B/op	      50 allocs/op
+BenchmarkPhase1Fit/PCA/N1024P8/CPU-16           	       2	  66659944 ns/op	  200392 B/op	      50 allocs/op
+BenchmarkPhase1Fit/PCA/N1024P8/CUDA-16          	       1	 210177873 ns/op	   69944 B/op	      80 allocs/op
+BenchmarkPhase1Fit/PCA/N1024P8/CUDA-16          	       1	 206764783 ns/op	   69944 B/op	      80 allocs/op
+BenchmarkPhase1Fit/PCA/N1024P8/CUDA-16          	       1	 206227331 ns/op	   69944 B/op	      80 allocs/op
+PASS
+ok  	go-toolkit/algo/learning	12.946s

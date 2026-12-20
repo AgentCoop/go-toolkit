@@ -37,7 +37,7 @@ This directory is organized by problem domain. The catalog below records the imp
 | `numeric/roots` | Scalar root finding: bisection, Newton–Raphson, secant, Brent | Planned |
 | `numeric/integration` | Numerical quadrature | Planned |
 | `numeric/differentiation` | Finite differences, gradients and Jacobians | Partial: forward Jacobian |
-| `numeric/differentiation/autodiff` | Forward and reverse automatic differentiation | Planned |
+| [`numeric/differentiation/autodiff`](numeric/differentiation/autodiff/README.md) | Forward and reverse automatic differentiation | Planned |
 | `numeric/interpolation` | Linear, polynomial, spline and shape-preserving interpolation | Planned |
 | `numeric/approximation` | Least squares and polynomial approximation | Planned |
 | [`numeric/ode`](numeric/ode/README.md) | Explicit / implicit ODE solvers, fixed and adaptive steps | Implemented |
@@ -46,7 +46,8 @@ This directory is organized by problem domain. The catalog below records the imp
 | `numeric/timestepping` | Prediction, local error estimates, adaptive step size and generic integration history | Partial: adaptive controller |
 | `numeric/polynomial` | Polynomial evaluation, arithmetic and roots | Planned |
 | `optimization/linear` | Linear programming | Planned |
-| `optimization/nonlinear` | Gradient, quasi-Newton and derivative-free optimization | Planned |
+| [`optimization/nonlinear`](optimization/README.md) | Gradient, quasi-Newton and derivative-free optimization | Planned |
+| [`optimization/stochastic`](optimization/README.md) | SGD, momentum, AdaGrad, RMSProp, Adam | Planned |
 | `optimization/integer` | Integer and mixed-integer optimization | Planned |
 | `optimization/heuristic` | Genetic algorithms, simulated annealing, particle swarm | Planned |
 | `optimization/constraint` | Constraint propagation, search, satisfiability | Planned |
@@ -64,7 +65,7 @@ This directory is organized by problem domain. The catalog below records the imp
 | `scheduling` | Round robin, weighted fair and deadline-based scheduling | Planned |
 | `limiter` | Token bucket, leaky bucket and sliding-window rate limiting | Planned |
 | `streaming` | Online estimation, HyperLogLog, Count-Min Sketch | Planned |
-| `learning` | Classical machine learning and clustering | Planned |
+| [`learning`](learning/README.md) | Classical machine learning, neural networks, data processing and model evaluation | Phase 1 implemented: regression, logistic regression, K-Means, PCA, preprocessing, loss and metrics |
 
 ## Design guidelines
 

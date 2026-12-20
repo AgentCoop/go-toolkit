@@ -1,11 +1,11 @@
 # Matrix data structures
 
-These directories reserve storage formats for use by general numerical algorithms.
-No matrix implementation is available yet.
+Storage formats for general numerical algorithms. The dense row-major
+implementation is available; sparse formats remain reserved.
 
-| Path | Planned responsibility |
+| Path | Responsibility |
 |---|---|
-| `dense` | Contiguous dense matrix storage |
+| [`dense`](dense) | Implemented: generic owning row-major matrices, borrowed row/data access, detached clones |
 | `sparse/coo` | Coordinate entries and sparse matrix construction |
 | `sparse/csr` | Compressed sparse row storage and row-oriented operations |
 | `sparse/csc` | Compressed sparse column storage and column-oriented operations |

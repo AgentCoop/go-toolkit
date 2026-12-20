@@ -11,6 +11,7 @@ on the Go standard library; the original tests use Testify.
 |---|---|---|
 | [`algo/numeric/ode`](algo/numeric/ode/README.md) | Explicit and implicit ODE integration, adaptive steps, stiff systems | Transient state evolution of ODE models |
 | [`algo/numeric/ode/accelerated`](algo/numeric/ode/accelerated/README.md) | Compute-backed CPU/CUDA ODE integration and hybrid LAPACK | Device-resident transient numerical work |
+| [`algo/learning`](algo/learning/README.md) | Machine learning: preprocessing, evaluation, regression, logistic regression, K-Means, PCA | — |
 | `algo/graphs/topsort` | Directed dependency graphs, topological order, cycle checks, weighted edges | Parameter/function/subcircuit dependency analysis |
 | `ds/heap` | Stable binary heap, indexed handles, updates and removal | Breakpoints, digital event scheduling, priority-based algorithms |
 | `ds/set` | Concurrent generic set | Dependency sets, deduplication, work tracking; use plain maps for local hot paths |
