@@ -10,7 +10,7 @@ This directory is organized by problem domain. The catalog below records the imp
 | `graphs/topsort` | Topological ordering and dependency analysis (implemented) | Implemented |
 | `graphs/shortestpath` | Dijkstra, Bellman–Ford, Floyd–Warshall, A*, Johnson | Planned |
 | `graphs/spanningtree` | Prim, Kruskal, Borůvka | Planned |
-| `graphs/connectivity` | Connected components, strongly connected components, articulation points, bridges | Planned |
+| `graphs/connectivity` | Graph connectivity | Partial: weak and strongly connected components |
 | `graphs/cycle` | Cycle detection and enumeration | Planned |
 | `graphs/flow` | Maximum flow, minimum-cost flow | Planned |
 | `graphs/matching` | Bipartite and general graph matching, assignment | Planned |
@@ -26,25 +26,28 @@ This directory is organized by problem domain. The catalog below records the imp
 | `text/distance` | Levenshtein, Damerau–Levenshtein, Hamming | Planned |
 | `text/similarity` | Jaro–Winkler, Jaccard, Sørensen–Dice | Planned |
 | `text/diff` | Myers, patience diff | Planned |
-| `numeric/linalg/direct` | Direct linear system solvers | Partial: dense pivoted solve |
-| `numeric/linalg/iterative` | CG, GMRES and other iterative linear system solvers | Planned |
-| `numeric/linalg/decomposition` | LU, QR, Cholesky, SVD | Planned |
+| [`numeric/linalg/direct`](numeric/linalg/direct/README.md) | Direct linear system solvers | Implemented: dense, tridiagonal and sparse LU; reusable factors, transpose solves, condition estimation and refinement |
+| [`numeric/linalg/operator`](numeric/linalg/operator/README.md) | Matrix-free linear mappings | Implemented: dense, CSR, CSC adapter and callbacks |
+| [`numeric/linalg/iterative`](numeric/linalg/iterative/README.md) | Krylov linear system solvers | Implemented: CG/PCG, restarted GMRES, BiCGSTAB, MINRES and verified convergence |
+| [`numeric/linalg/iterative/accelerated`](numeric/linalg/iterative/accelerated/README.md) | Compute-resident Krylov solves | Partial: CG/PCG on CPU and CUDA |
+| [`numeric/linalg/decomposition`](numeric/linalg/decomposition/README.md) | Dense factorizations | Partial: owned compute-backed LU, Cholesky and QR; other high-level decompositions reserved |
+| [`numeric/linalg/decomposition/host`](numeric/linalg/decomposition/host/README.md) | Native rectangular factorizations | Implemented: column-pivoted Householder QR, numerical rank and minimum-norm least squares |
 | `numeric/linalg/eigen` | Eigenvalue and eigenvector algorithms | Planned |
-| `numeric/linalg/preconditioner` | Preconditioning of linear systems | Planned |
-| `numeric/linalg/ordering` | AMD, COLAMD, block triangular form and symbolic sparse analysis | Planned |
-| `numeric/linalg/scaling` | Matrix equilibration and numerical scaling | Planned |
-| `numeric/nonlinear` | Nonlinear systems, Newton, damping, line search, continuation | Partial: damped Newton |
-| `numeric/roots` | Scalar root finding: bisection, Newton–Raphson, secant, Brent | Planned |
-| `numeric/integration` | Numerical quadrature | Planned |
+| [`numeric/linalg/preconditioner`](numeric/linalg/preconditioner/README.md) | Preconditioning of linear systems | Implemented: Jacobi, Block Jacobi, ILU(0), IC(0), SSOR and direct factor adapter |
+| [`numeric/linalg/ordering`](numeric/linalg/ordering/README.md) | Sparse ordering and symbolic analysis | Implemented: RCM, exact minimum degree, column-intersection minimum degree, BTF, structural rank, reusable plans; AMD/COLAMD reserved |
+| [`numeric/linalg/scaling`](numeric/linalg/scaling/README.md) | Matrix equilibration and numerical scaling | Implemented: dense/CSC max-norm and Ruiz scaling |
+| [`numeric/nonlinear`](numeric/nonlinear/README.md) | Nonlinear equations and nonlinear least squares | Implemented: dense/sparse damped Newton, finite-difference Jacobian, Broyden, matrix-free Newton–GMRES, continuation and Levenberg–Marquardt |
+| [`numeric/roots`](numeric/roots/README.md) | Scalar root finding | Implemented: bisection, Brent, Newton, secant, safeguarded Newton |
+| [`numeric/integration`](numeric/integration/README.md) | Numerical quadrature | Implemented: fixed composite, Gauss–Legendre, Romberg, adaptive Simpson/Gauss–Kronrod, improper integration |
 | `numeric/differentiation` | Finite differences, gradients and Jacobians | Partial: forward Jacobian |
 | [`numeric/differentiation/autodiff`](numeric/differentiation/autodiff/README.md) | Forward and reverse automatic differentiation; resident matrix reverse AD | Implemented |
-| `numeric/interpolation` | Linear, polynomial, spline and shape-preserving interpolation | Planned |
-| `numeric/approximation` | Least squares and polynomial approximation | Planned |
+| `numeric/interpolation` | Linear, polynomial, spline and shape-preserving interpolation | Partial: piecewise linear interpolation |
+| [`numeric/approximation`](numeric/approximation/README.md) | Numerical approximation | Implemented: weighted/ridge least squares, rank-aware minimum-norm solutions, scaled Chebyshev polynomial fitting |
 | [`numeric/ode`](numeric/ode/README.md) | Explicit / implicit ODE solvers, fixed and adaptive steps | Implemented |
 | [`numeric/ode/accelerated`](numeric/ode/accelerated/README.md) | Compute-backed CPU/CUDA ODE solvers and hybrid LAPACK adapter | Implemented |
-| `numeric/dae` | Implicit DAE solvers, backward Euler, trapezoidal and BDF | Planned |
+| `numeric/dae` | Implicit DAE solvers, backward Euler, trapezoidal and BDF | Partial: integration coefficients and transfer functions; full DAE solver reserved |
 | `numeric/timestepping` | Prediction, local error estimates, adaptive step size and generic integration history | Partial: adaptive controller |
-| `numeric/polynomial` | Polynomial evaluation, arithmetic and roots | Planned |
+| [`numeric/polynomial`](numeric/polynomial/README.md) | Polynomial algebra | Implemented: real/complex evaluation, arithmetic, calculus, division, construction and roots |
 | `optimization/linear` | Linear programming | Planned |
 | [`optimization/nonlinear`](optimization/README.md) | Gradient, quasi-Newton and derivative-free optimization | Planned |
 | [`optimization/stochastic`](optimization/README.md) | SGD, momentum/Nesterov, AdaGrad, RMSProp, Adam/AdamW (native and compute-backed) | Implemented |
@@ -79,6 +82,8 @@ This directory is organized by problem domain. The catalog below records the imp
 
 ## Numerical foundation
 
+See [numeric/README.md](numeric/README.md) for the architecture and Phase 3 benchmarks.
+
 The numerical packages are independent of circuit simulation. Matrix storage
 belongs in [ds/matrix](../ds/matrix/README.md). Separate linear factorization,
 nonlinear equation solving, implicit integration, and adaptive time stepping.
@@ -89,7 +94,5 @@ systems, `optimization/nonlinear` for objective minimization, and
 The ODE package now uses independent dense pivoted elimination, damped Newton,
 forward finite-difference Jacobians and an adaptive step controller. The
 compute-backed implementation shares the algorithms and executes numerical
-work through the registered compute CPU/CUDA device. Next
-steps are reusable factorization, implicit DAE integration and sparse matrix
-ordering and factorization. Circuit-specific semantics
+work through the registered compute CPU/CUDA device. Phase 1 added reusable direct factors, ordering and scaling; Phase 2 added Krylov solvers and preconditioners. Phase 3 adds scalar roots, quadrature, polynomial algebra, approximation, and nonlinear-system improvements. Advanced implicit DAE integration, interpolation and algorithm-level eigen methods remain separate roadmap items. Circuit-specific semantics
 and state management remain in the consumer application.

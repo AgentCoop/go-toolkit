@@ -15,8 +15,10 @@ var (
 type Limits struct {
 	Tolerance                                   float64
 	MinIterations, MaxIterations, MaxBacktracks int
+	AcceptTransition                            func() bool
+	StepLimit                                   func() float64
 }
-type Stats struct{ Iterations, LinearSolves, Backtracks int }
+type Stats struct{ Iterations, LinearSolves, Backtracks, LimitedSteps int }
 
 // Iterate delegates residual evaluation, correction solves and trial updates
 // to the storage implementation. Only evaluation norms cross the interface.
@@ -52,6 +54,15 @@ func Iterate(ctx context.Context, o Limits, stats *Stats, current func() (float6
 			return err
 		}
 		lambda := 1.0
+		if o.StepLimit != nil {
+			lambda = o.StepLimit()
+			if math.IsNaN(lambda) || math.IsInf(lambda, 0) || lambda <= 0 || lambda > 1 {
+				return ErrNonFinite
+			}
+			if lambda < 1 {
+				stats.LimitedSteps++
+			}
+		}
 		accepted := false
 		for bt := 0; ; bt++ {
 			if err := ctx.Err(); err != nil {
@@ -63,7 +74,7 @@ func Iterate(ctx context.Context, o Limits, stats *Stats, current func() (float6
 			if err != nil && err != ErrNonFinite {
 				return err
 			}
-			if err == nil && (q <= o.Tolerance || q < rnorm*(1-1e-4*lambda)) {
+			if err == nil && (q <= o.Tolerance || q < rnorm*(1-1e-4*lambda) || (o.AcceptTransition != nil && o.AcceptTransition())) {
 				if err := accept(); err != nil {
 					return err
 				}
