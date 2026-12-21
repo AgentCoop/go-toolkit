@@ -9,6 +9,7 @@ on the Go standard library; the original tests use Testify.
 
 | Package | Purpose | Free-spice use |
 |---|---|---|
+| [`algo/geometry/spatial`](algo/geometry/spatial/README.md) | Fixed-size vector, matrix, quaternion and 3D transform mathematics | Geometric simulation |
 | [`algo/numeric/ode`](algo/numeric/ode/README.md) | Explicit and implicit ODE integration, adaptive steps, stiff systems | Transient state evolution of ODE models |
 | [`algo/numeric/ode/accelerated`](algo/numeric/ode/accelerated/README.md) | Compute-backed CPU/CUDA ODE integration and hybrid LAPACK | Device-resident transient numerical work |
 | [`algo/learning`](algo/learning/README.md) | Machine learning: preprocessing, evaluation, linear models, K-Means, PCA, neighbors, Bayes, trees, ensembles, SVM, density | — |

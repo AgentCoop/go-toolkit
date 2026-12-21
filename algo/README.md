@@ -55,7 +55,7 @@ This directory is organized by problem domain. The catalog below records the imp
 | `optimization/heuristic` | Genetic algorithms, simulated annealing, particle swarm | Planned |
 | `optimization/constraint` | Constraint propagation, search, satisfiability | Planned |
 | `geometry/planar` | Two-dimensional computational geometry | Planned |
-| `geometry/spatial` | Higher-dimensional computational geometry | Planned |
+| [`geometry/spatial`](geometry/spatial/README.md) | Fixed-size vector, matrix, quaternion and spatial transform math | Implemented foundation |
 | `geometry/triangulation` | Delaunay and related triangulations | Planned |
 | `numbertheory` | GCD, prime sieves, modular arithmetic, primality | Planned |
 | [`bitwise`](bitwise/README.md) | Generic word operations, bit fields, rank/select, mask compression/expansion, subset masks, Gray and Morton encoding | Implemented |
