@@ -2,8 +2,9 @@
 
 Reusable Go data structures and algorithms extracted from the local mesh-master
 project for free-spice and other applications. The module is independent of
-mesh-master and currently targets Go 1.23.0 or later. Production packages depend only
-on the Go standard library; the original tests use Testify.
+mesh-master and currently targets Go 1.23.0 or later. Pure Go packages use the standard library; the original tests use Testify.
+Optional native compute and media backends use cgo; the WebRTC adapter is
+a separate module with its own dependencies.
 
 ## Packages
 
@@ -19,6 +20,7 @@ on the Go standard library; the original tests use Testify.
 | [`algo/bitwise`](algo/bitwise/README.md) | Generic bitwise algorithms, packed fields, rank/select, mask enumeration, Gray and Morton encodings | — |
 | `algo/graphs/topsort` | Directed dependency graphs, topological order, cycle checks, weighted edges | Parameter/function/subcircuit dependency analysis |
 | `ds/heap` | Stable binary heap, indexed handles, updates and removal | Breakpoints, digital event scheduling, priority-based algorithms |
+| [`ds/uid`](ds/uid/README.md) | Concurrent integer sequences, sparse ID pools, generation-aware leases, UUIDv4/v7 | Entity and session identifiers |
 | `ds/set` | Concurrent generic set | Dependency sets, deduplication, work tracking; use plain maps for local hot paths |
 | `patterns/registry` | Concurrent key/value registry with optional overriding | Shared function/model/schema registries |
 | `lang/funcopt` | Typed functional options | Graph and registry configuration |
@@ -26,6 +28,8 @@ on the Go standard library; the original tests use Testify.
 | `lang/str` | Unicode-aware string utilities and edit distance | Identifier normalization, text processing and diagnostic suggestions |
 | `lang/di` | Typed factory-based dependency container | Application composition and scoped simulation services |
 | `ds` | Shared comparable-key contract | Keyed heap constructors |
+| [`media`](media/README.md) | Video frames, conversion, native encoding, stream scheduling, IVF | — |
+| [`network/webrtc`](network/webrtc/README.md) | Optional nested module: RTP video and WebRTC data channels | — |
 
 Graph edges are **prerequisite -> dependent**: `AddDependency(A,B)` means A
 must precede B. For compatibility with mesh-master, `Dependencies(A)`

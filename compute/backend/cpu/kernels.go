@@ -87,6 +87,9 @@ func kernels(workers int, simd bool) backend.KernelProviderFunc {
 				return err
 			}
 		}
+		if err := registerMedia(r); err != nil {
+			return err
+		}
 		return registerNumeric(r, workers)
 	}
 }
