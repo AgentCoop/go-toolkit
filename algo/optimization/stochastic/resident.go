@@ -186,6 +186,15 @@ func (o *Resident) State(ctx context.Context) (State, error) {
 // leave both parameters and history unchanged. Backend errors during commit
 // may have partially modified the parameters; the optimizer is then unusable.
 func (o *Resident) Step(ctx context.Context, p, g view.Vector[float64]) error {
+	if o == nil {
+		return ErrClosed
+	}
+	return o.StepWithLearningRate(ctx, p, g, o.c.LearningRate)
+}
+
+// StepWithLearningRate performs an update with an explicit positive rate,
+// preserving the optimizer configuration and checkpointable moment history.
+func (o *Resident) StepWithLearningRate(ctx context.Context, p, g view.Vector[float64], rate float64) error {
 	if err := o.check(ctx); err != nil {
 		return err
 	}
@@ -201,7 +210,12 @@ func (o *Resident) Step(ctx context.Context, p, g view.Vector[float64]) error {
 	if p.Len() != o.n || g.Len() != o.n || p.MaySelfOverlap() {
 		return ErrDimension
 	}
-	if err := update(deviceOps{ctx, o.stream, o.ones}, o.c, o.steps+1, p, g, &o.buf); err != nil {
+	if !finite(rate) || rate <= 0 || rate*o.c.WeightDecay > 1 {
+		return ErrOption
+	}
+	c := o.c
+	c.LearningRate = rate
+	if err := update(deviceOps{ctx, o.stream, o.ones}, c, o.steps+1, p, g, &o.buf); err != nil {
 		return o.fail(err)
 	}
 	status := 0

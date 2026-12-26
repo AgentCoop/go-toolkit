@@ -185,6 +185,7 @@ func (t *Trainer) run(ctx context.Context, b batch, objective loss.Kind, train b
 		if err != nil {
 			return 0, err
 		}
+		m.Parameters().MarkUpdated()
 		if err = t.optimizer.Step(ctx, p, t.gradient); err != nil {
 			return 0, err
 		}

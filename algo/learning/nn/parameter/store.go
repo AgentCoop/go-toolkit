@@ -40,6 +40,7 @@ type Store struct {
 	values   view.Vector[float64]
 	layout   []Info
 	closed   bool
+	revision uint64
 	closeErr error
 }
 
@@ -135,8 +136,26 @@ func (s *Store) check() error {
 	return s.w.Exec.Device().Validate()
 }
 
+// Revision changes whenever a parameter write is announced. It allows
+// dependent caches to reject data computed with earlier parameter values.
+func (s *Store) Revision() uint64 {
+	if s == nil {
+		return 0
+	}
+	return s.revision
+}
+
+// MarkUpdated invalidates dependent caches. Call before modifying any
+// borrowed parameter view, including writes that may fail partially.
+func (s *Store) MarkUpdated() {
+	if s != nil && !s.closed {
+		s.revision++
+	}
+}
+
 // Flat returns the borrowed mutable parameter vector for use by a resident
-// optimizer. The caller must order all accesses and keep Store alive.
+// optimizer. The caller must order all accesses, call MarkUpdated before
+// writes, and keep Store alive.
 func (s *Store) Flat() (view.Vector[float64], error) {
 	if err := s.check(); err != nil {
 		return view.Vector[float64]{}, err
@@ -191,5 +210,6 @@ func (s *Store) Load(ctx context.Context, values []float64) error {
 	if s.Len() == 0 {
 		return nil
 	}
+	s.MarkUpdated()
 	return resident.Write(ctx, s.w, s.values, values)
 }

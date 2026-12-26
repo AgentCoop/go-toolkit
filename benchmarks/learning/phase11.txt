@@ -1,0 +1,30 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning/nn
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase11/CPU/FullSequence-16         	     378	    314921 ns/op	  415112 B/op	    3724 allocs/op
+BenchmarkPhase11/CPU/FullSequence-16         	     356	    293589 ns/op	  415091 B/op	    3724 allocs/op
+BenchmarkPhase11/CPU/FullSequence-16         	     361	    310474 ns/op	  415091 B/op	    3724 allocs/op
+BenchmarkPhase11/CPU/CachedDecode-16         	     940	    129769 ns/op	  170555 B/op	    1592 allocs/op
+BenchmarkPhase11/CPU/CachedDecode-16         	     807	    129113 ns/op	  170562 B/op	    1592 allocs/op
+BenchmarkPhase11/CPU/CachedDecode-16         	     856	    128719 ns/op	  170558 B/op	    1592 allocs/op
+BenchmarkPhase11/CPU/FP64-16                 	     165	    672203 ns/op	  683431 B/op	    8503 allocs/op
+BenchmarkPhase11/CPU/FP64-16                 	     168	    679923 ns/op	  683418 B/op	    8503 allocs/op
+BenchmarkPhase11/CPU/FP64-16                 	     171	    694011 ns/op	  683403 B/op	    8503 allocs/op
+BenchmarkPhase11/CPU/MixedFP32-16            	     174	    699153 ns/op	  682765 B/op	    8525 allocs/op
+BenchmarkPhase11/CPU/MixedFP32-16            	     169	    698342 ns/op	  682784 B/op	    8525 allocs/op
+BenchmarkPhase11/CPU/MixedFP32-16            	     170	    712939 ns/op	  682778 B/op	    8525 allocs/op
+BenchmarkPhase11/CUDA/FullSequence-16        	     146	    823061 ns/op	  417226 B/op	    4536 allocs/op
+BenchmarkPhase11/CUDA/FullSequence-16        	     147	    767965 ns/op	  417200 B/op	    4536 allocs/op
+BenchmarkPhase11/CUDA/FullSequence-16        	     145	    742977 ns/op	  417201 B/op	    4536 allocs/op
+BenchmarkPhase11/CUDA/CachedDecode-16        	     361	    323175 ns/op	  176771 B/op	    1700 allocs/op
+BenchmarkPhase11/CUDA/CachedDecode-16        	     356	    433924 ns/op	  176772 B/op	    1700 allocs/op
+BenchmarkPhase11/CUDA/CachedDecode-16        	     328	    433016 ns/op	  176779 B/op	    1700 allocs/op
+BenchmarkPhase11/CUDA/FP64-16                	      54	   2265396 ns/op	  784800 B/op	    9581 allocs/op
+BenchmarkPhase11/CUDA/FP64-16                	      55	   2358360 ns/op	  784750 B/op	    9580 allocs/op
+BenchmarkPhase11/CUDA/FP64-16                	      42	   3652217 ns/op	  785604 B/op	    9592 allocs/op
+BenchmarkPhase11/CUDA/MixedFP32-16           	      45	   2832680 ns/op	  785300 B/op	    9615 allocs/op
+BenchmarkPhase11/CUDA/MixedFP32-16           	      32	   3593915 ns/op	  786662 B/op	    9634 allocs/op
+BenchmarkPhase11/CUDA/MixedFP32-16           	      32	   3590061 ns/op	  786662 B/op	    9634 allocs/op
+PASS
+ok  	go-toolkit/algo/learning/nn	6.207s

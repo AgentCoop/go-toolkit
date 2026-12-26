@@ -258,6 +258,8 @@ go test -count=1 -run '^TestPhase9' ./algo/learning
 go test -run '^$' -bench '^BenchmarkPhase9' -benchtime=100ms -count=3 ./algo/learning
 go test -count=1 -run '^TestPhase10' ./algo/learning
 go test -run '^$' -bench '^BenchmarkPhase10' -benchtime=100ms -count=3 ./algo/learning
+go test -count=1 -run '^TestPhase11' ./algo/learning/nn
+go test -run '^$' -bench '^BenchmarkPhase11' -benchmem -benchtime=100ms ./algo/learning/nn
 ```
 
 The [benchmark report](../../benchmarks/learning/README.md) records real
@@ -289,7 +291,7 @@ small problems or host-controlled iterations may favor CPU.
 8. **Implemented:** [unsupervised learning](PHASE8.md), including DBSCAN, hierarchical clustering, full-covariance Gaussian mixtures, NMF, FastICA, Isolation Forest, LOF and trimmed robust covariance.
 9. **Implemented:** [sparse and online learning](PHASE9.md), including sparse text features, online SGD, passive-aggressive, incremental Naive Bayes, mini-batch K-Means, incremental PCA and streaming standardization.
 10. **Implemented:** [probabilistic and sequence learning](PHASE10.md), including exact GP regression, Laplace GP classification, HMM/Baum–Welch, linear-chain CRFs, Bayesian/variational regression and Kalman filtering/RTS smoothing.
-11. Advanced neural network composition and transformers.
+11. **Implemented:** [advanced neural network composition and transformers](PHASE11.md), including layer DAGs, residuals, positions/RoPE, encoder-only/decoder-only networks, KV caching, sampling, gradient accumulation, learning-rate schedules and FP32/64 mixed precision.
 12. Compute optimization.
 13. Representation and generative learning.
 14. Recommendation and semi-supervised learning.

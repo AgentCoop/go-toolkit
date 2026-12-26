@@ -381,3 +381,29 @@ full trajectory here; single-step state updates avoid that history.
 No CUDA or external framework comparison is claimed.
 
 Raw timings: [phase10.txt](phase10.txt).
+
+## Phase 11 — transformers and mixed precision
+
+Measured on AMD Ryzen 7 8700F and NVIDIA Quadro P2000 (strict CUDA numerical
+PTX required). Median of three 100 ms benchmark runs, milliseconds per
+operation. Reference decoder: one layer, four features, two heads, FFN width
+eight, vocabulary five, RoPE, tied output embedding. Training uses three
+tokens, Adam, and resident tape/gradient/optimizer buffers.
+
+| Operation | CPU (ms) | CUDA (ms) |
+| --- | ---: | ---: |
+| Five-token full Predict | 0.310 | 0.768 |
+| One-token Decode after four-token prefill | 0.129 | 0.433 |
+| FP64 training step | 0.680 | 2.358 |
+| Mixed FP32/64 training step | 0.699 | 3.590 |
+
+Cached decoding is approximately 2.40x faster on CPU and 1.77x on CUDA in
+this public-API benchmark. Predict includes fresh tape construction; Decode
+reuses the cache-owned tape and excludes the prompt prefill from its timed
+interval. Both return detached logits. The comparison therefore measures
+end-to-end API costs rather than isolating attention kernel speed. These
+extremely small shapes emphasize dispatch, tape and conversion overhead:
+neither GPU acceleration nor mixed precision is faster in this case.
+The mixed path does not use half-precision or tensor-core-specific kernels.
+
+Raw timings: [phase11.txt](phase11.txt).

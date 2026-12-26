@@ -317,8 +317,9 @@ The shared accelerated tape now supports Float32 (NewFloat32) and Float64
 (New), including arbitrary-rank Array metadata, reshape, permutation,
 broadcast arithmetic, axis reduction and broadcasted batched GEMM.
 The high-level Sequential/Trainer/parameter store and optimizer pipeline
-remain Float64. Automatic mixed-precision conversion, loss scaling and
-Tensor Core paths are not implemented.
+remain Float64. Transformer TokenTrainer adds optional mixed FP32/FP64
+forward/backward, static loss scaling, and FP64 master optimization. Tensor
+Core paths, FP16/BF16 and dynamic loss scaling are not implemented.
 
 The tape resets the dependency DAG each step; it does not replay a compiled
 or captured CUDA graph. Numeric buffers are reused by size until Close;
@@ -333,3 +334,9 @@ differences through every recurrent cell and both attention modes,
 Float32/64 tensor kernels, safe index semantics, deterministic dropout,
 checkpoint continuation and an end-to-end CNN. See
 [Phase 5 benchmarks](../../../benchmarks/learning/README.md).
+
+## Phase 11: composition and transformers
+
+See [Phase 11](../PHASE11.md) for graph composition, transformer blocks,
+encoder/decoder-only models, resident KV caching, generation, mixed-precision
+token training, accumulation, schedules and versioned checkpoints.
