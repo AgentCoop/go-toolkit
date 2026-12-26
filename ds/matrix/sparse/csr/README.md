@@ -10,3 +10,7 @@ while RowRange, Column, Value and Slot provide indexed read-only access.
 Mutation of a coefficient matrix requires constructing a new matrix.
 Numerical algorithms are implemented in algo/numeric/linalg; compute-resident
 CSR views and device allocations are separate in compute.
+
+`FromDense` omits entries equal to the zero value and `Dense` explicitly
+materializes implicit zeros into new contiguous storage. Sparse learners
+operate directly on CSR slots without calling `Dense`.

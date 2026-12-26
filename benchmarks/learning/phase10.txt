@@ -1,0 +1,60 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase10GP/N64/Regression-16         	     806	    142987 ns/op	   68304 B/op	       8 allocs/op
+BenchmarkPhase10GP/N64/Regression-16         	     709	    143279 ns/op	   68304 B/op	       8 allocs/op
+BenchmarkPhase10GP/N64/Regression-16         	     741	    138987 ns/op	   68304 B/op	       8 allocs/op
+BenchmarkPhase10GP/N64/Classification-16     	     193	    619194 ns/op	  522752 B/op	      82 allocs/op
+BenchmarkPhase10GP/N64/Classification-16     	     186	    597063 ns/op	  522754 B/op	      82 allocs/op
+BenchmarkPhase10GP/N64/Classification-16     	     193	    602213 ns/op	  522752 B/op	      82 allocs/op
+BenchmarkPhase10GP/N256/Regression-16        	      31	   3777365 ns/op	 1059027 B/op	       8 allocs/op
+BenchmarkPhase10GP/N256/Regression-16        	      32	   3832753 ns/op	 1059024 B/op	       8 allocs/op
+BenchmarkPhase10GP/N256/Regression-16        	      30	   3786984 ns/op	 1059024 B/op	       8 allocs/op
+BenchmarkPhase10GP/N256/Classification-16    	       5	  23174137 ns/op	 9054771 B/op	      94 allocs/op
+BenchmarkPhase10GP/N256/Classification-16    	       5	  23370167 ns/op	 9054787 B/op	      94 allocs/op
+BenchmarkPhase10GP/N256/Classification-16    	       5	  23112379 ns/op	 9054768 B/op	      94 allocs/op
+BenchmarkPhase10Bayes/N256/Bayesian-16       	    2848	     37276 ns/op	    2688 B/op	      10 allocs/op
+BenchmarkPhase10Bayes/N256/Bayesian-16       	    3256	     37922 ns/op	    2688 B/op	      10 allocs/op
+BenchmarkPhase10Bayes/N256/Bayesian-16       	    2952	     37423 ns/op	    2688 B/op	      10 allocs/op
+BenchmarkPhase10Bayes/N256/Variational-16    	     627	    190629 ns/op	   14528 B/op	      59 allocs/op
+BenchmarkPhase10Bayes/N256/Variational-16    	     628	    195379 ns/op	   14528 B/op	      59 allocs/op
+BenchmarkPhase10Bayes/N256/Variational-16    	     614	    196922 ns/op	   14528 B/op	      59 allocs/op
+BenchmarkPhase10Bayes/N1024/Bayesian-16      	     838	    141764 ns/op	    2688 B/op	      10 allocs/op
+BenchmarkPhase10Bayes/N1024/Bayesian-16      	     862	    141031 ns/op	    2688 B/op	      10 allocs/op
+BenchmarkPhase10Bayes/N1024/Bayesian-16      	     769	    140780 ns/op	    2688 B/op	      10 allocs/op
+BenchmarkPhase10Bayes/N1024/Variational-16   	     188	    621573 ns/op	   12576 B/op	      51 allocs/op
+BenchmarkPhase10Bayes/N1024/Variational-16   	     189	    619816 ns/op	   12576 B/op	      51 allocs/op
+BenchmarkPhase10Bayes/N1024/Variational-16   	     190	    632284 ns/op	   12576 B/op	      51 allocs/op
+BenchmarkPhase10Sequence/T128/ForwardBackward-16         	     891	    116679 ns/op	   38112 B/op	     135 allocs/op
+BenchmarkPhase10Sequence/T128/ForwardBackward-16         	    1020	    118783 ns/op	   38112 B/op	     135 allocs/op
+BenchmarkPhase10Sequence/T128/ForwardBackward-16         	    1052	    114921 ns/op	   38112 B/op	     135 allocs/op
+BenchmarkPhase10Sequence/T128/Viterbi-16                 	   15835	      7395 ns/op	    9312 B/op	       6 allocs/op
+BenchmarkPhase10Sequence/T128/Viterbi-16                 	   16700	      7593 ns/op	    9312 B/op	       6 allocs/op
+BenchmarkPhase10Sequence/T128/Viterbi-16                 	   16078	      7306 ns/op	    9312 B/op	       6 allocs/op
+BenchmarkPhase10Sequence/T128/BaumWelch-16               	     154	    774490 ns/op	  129840 B/op	     110 allocs/op
+BenchmarkPhase10Sequence/T128/BaumWelch-16               	     154	    771244 ns/op	  129840 B/op	     110 allocs/op
+BenchmarkPhase10Sequence/T128/BaumWelch-16               	     158	    748818 ns/op	  129840 B/op	     110 allocs/op
+BenchmarkPhase10Sequence/T128/CRF-16                     	      75	   1455554 ns/op	  210784 B/op	     358 allocs/op
+BenchmarkPhase10Sequence/T128/CRF-16                     	      73	   1418738 ns/op	  210785 B/op	     358 allocs/op
+BenchmarkPhase10Sequence/T128/CRF-16                     	      82	   1401043 ns/op	  210784 B/op	     358 allocs/op
+BenchmarkPhase10Sequence/T128/KalmanSmooth-16            	     660	    160425 ns/op	  111024 B/op	    3706 allocs/op
+BenchmarkPhase10Sequence/T128/KalmanSmooth-16            	     740	    162826 ns/op	  111024 B/op	    3706 allocs/op
+BenchmarkPhase10Sequence/T128/KalmanSmooth-16            	     698	    165972 ns/op	  111024 B/op	    3706 allocs/op
+BenchmarkPhase10Sequence/T512/ForwardBackward-16         	     249	    458228 ns/op	  151520 B/op	     519 allocs/op
+BenchmarkPhase10Sequence/T512/ForwardBackward-16         	     255	    466526 ns/op	  151520 B/op	     519 allocs/op
+BenchmarkPhase10Sequence/T512/ForwardBackward-16         	     256	    462122 ns/op	  151520 B/op	     519 allocs/op
+BenchmarkPhase10Sequence/T512/Viterbi-16                 	    3957	     29058 ns/op	   36960 B/op	       6 allocs/op
+BenchmarkPhase10Sequence/T512/Viterbi-16                 	    4065	     28694 ns/op	   36960 B/op	       6 allocs/op
+BenchmarkPhase10Sequence/T512/Viterbi-16                 	    4014	     28671 ns/op	   36960 B/op	       6 allocs/op
+BenchmarkPhase10Sequence/T512/BaumWelch-16               	      37	   3101624 ns/op	  498480 B/op	     110 allocs/op
+BenchmarkPhase10Sequence/T512/BaumWelch-16               	      36	   3025197 ns/op	  498480 B/op	     110 allocs/op
+BenchmarkPhase10Sequence/T512/BaumWelch-16               	      36	   3097586 ns/op	  498482 B/op	     110 allocs/op
+BenchmarkPhase10Sequence/T512/CRF-16                     	      18	   5901821 ns/op	  803680 B/op	     358 allocs/op
+BenchmarkPhase10Sequence/T512/CRF-16                     	      19	   5672750 ns/op	  803680 B/op	     358 allocs/op
+BenchmarkPhase10Sequence/T512/CRF-16                     	      20	   5665489 ns/op	  803680 B/op	     358 allocs/op
+BenchmarkPhase10Sequence/T512/KalmanSmooth-16            	     182	    633551 ns/op	  445872 B/op	   14842 allocs/op
+BenchmarkPhase10Sequence/T512/KalmanSmooth-16            	     187	    640108 ns/op	  445872 B/op	   14842 allocs/op
+BenchmarkPhase10Sequence/T512/KalmanSmooth-16            	     186	    639423 ns/op	  445873 B/op	   14842 allocs/op
+PASS
+ok  	go-toolkit/algo/learning	8.560s

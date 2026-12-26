@@ -30,3 +30,10 @@ are safe. CPU preprocessing returns dense host matrices, so very large
 vocabularies and corpora require appropriate memory limits. The package does
 not train classifiers; see the [SMS spam demo](../../../../examples/learning/spam/README.md)
 for training, evaluation and portable model inference.
+
+## Sparse transformation
+
+`TransformSparse(ctx, documents, mode)` emits canonical CSR counts or TF-IDF
+with the identical fitted vocabulary and normalization as `Transform`,
+without allocating the dense documents-by-vocabulary matrix. Use it with
+the incremental classifiers in [Phase 9](../../PHASE9.md).

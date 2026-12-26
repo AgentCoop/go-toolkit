@@ -1,0 +1,51 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase9SparseFit/P1024/Logistic/Dense-16         	     258	    453242 ns/op	   18512 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P1024/Logistic/Dense-16         	     255	    458411 ns/op	   18512 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P1024/Logistic/Dense-16         	     260	    456174 ns/op	   18512 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P1024/MultinomialNB/Dense-16    	     303	    352773 ns/op	  131488 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P1024/MultinomialNB/Dense-16    	     314	    357891 ns/op	  131488 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P1024/MultinomialNB/Dense-16    	     333	    361464 ns/op	  131488 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P1024/Predict/Dense-16          	     402	    300796 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P1024/Predict/Dense-16          	     404	    300519 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P1024/Predict/Dense-16          	     412	    297142 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P1024/Logistic/CSR-16           	    2481	     42044 ns/op	   18512 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P1024/Logistic/CSR-16           	    2610	     39937 ns/op	   18512 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P1024/Logistic/CSR-16           	    2778	     42722 ns/op	   18512 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P1024/MultinomialNB/CSR-16      	    1831	     70304 ns/op	  131488 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P1024/MultinomialNB/CSR-16      	    1525	     67353 ns/op	  131488 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P1024/MultinomialNB/CSR-16      	    1730	     67272 ns/op	  131488 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P1024/Predict/CSR-16            	    8047	     14491 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P1024/Predict/CSR-16            	    8209	     14846 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P1024/Predict/CSR-16            	    6789	     15192 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P16384/Logistic/Dense-16        	      18	   6338391 ns/op	  264272 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P16384/Logistic/Dense-16        	      18	   6320591 ns/op	  264272 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P16384/Logistic/Dense-16        	      19	   6428821 ns/op	  264272 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P16384/MultinomialNB/Dense-16   	      22	   5394566 ns/op	 2097568 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P16384/MultinomialNB/Dense-16   	      20	   5551092 ns/op	 2097568 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P16384/MultinomialNB/Dense-16   	      22	   5482321 ns/op	 2097568 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P16384/Predict/Dense-16         	      24	   4630067 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P16384/Predict/Dense-16         	      22	   4826434 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P16384/Predict/Dense-16         	      21	   5191012 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P16384/Logistic/CSR-16          	    2142	     54698 ns/op	  264272 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P16384/Logistic/CSR-16          	    2192	     58447 ns/op	  264272 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P16384/Logistic/CSR-16          	    2344	     55066 ns/op	  264272 B/op	       4 allocs/op
+BenchmarkPhase9SparseFit/P16384/MultinomialNB/CSR-16     	     151	    801228 ns/op	 2097568 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P16384/MultinomialNB/CSR-16     	     148	    814326 ns/op	 2097568 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P16384/MultinomialNB/CSR-16     	     156	    772014 ns/op	 2097569 B/op	      17 allocs/op
+BenchmarkPhase9SparseFit/P16384/Predict/CSR-16           	    7321	     15556 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P16384/Predict/CSR-16           	    7772	     14898 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9SparseFit/P16384/Predict/CSR-16           	    8511	     15298 ns/op	    4096 B/op	       2 allocs/op
+BenchmarkPhase9Streaming/MiniBatchKMeans-16              	    2156	     55909 ns/op	    8600 B/op	      22 allocs/op
+BenchmarkPhase9Streaming/MiniBatchKMeans-16              	    2137	     56395 ns/op	    8600 B/op	      22 allocs/op
+BenchmarkPhase9Streaming/MiniBatchKMeans-16              	    2120	     58513 ns/op	    8600 B/op	      22 allocs/op
+BenchmarkPhase9Streaming/IncrementalPCA-16               	       2	  71002597 ns/op	  330880 B/op	     473 allocs/op
+BenchmarkPhase9Streaming/IncrementalPCA-16               	       2	  69288233 ns/op	  330880 B/op	     473 allocs/op
+BenchmarkPhase9Streaming/IncrementalPCA-16               	       2	  70060554 ns/op	  330880 B/op	     473 allocs/op
+BenchmarkPhase9Streaming/BatchPCA-16                     	       3	  48259698 ns/op	  199690 B/op	      50 allocs/op
+BenchmarkPhase9Streaming/BatchPCA-16                     	       3	  47623200 ns/op	  199690 B/op	      50 allocs/op
+BenchmarkPhase9Streaming/BatchPCA-16                     	       3	  47772008 ns/op	  199690 B/op	      50 allocs/op
+PASS
+ok  	go-toolkit/algo/learning	7.699s

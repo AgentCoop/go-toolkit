@@ -169,22 +169,26 @@ func FitRegressor(ctx context.Context, x dense.Matrix[float64], y []float64, o O
 }
 
 type builder struct {
-	ctx     context.Context
-	x       dense.Matrix[float64]
-	labels  []int
-	classes int
-	y       []float64
-	scale   float64
-	opts    Options
-	rng     *rand.Rand
-	tree    topology
+	ctx         context.Context
+	x           dense.Matrix[float64]
+	labels      []int
+	classes     int
+	y           []float64
+	scale       float64
+	opts        Options
+	rng         *rand.Rand
+	tree        topology
+	weights     []float64
+	randomSplit bool
 }
 
 func (b *builder) fit() (topology, error) {
 	b.tree.features = b.x.Cols()
-	rows := make([]int, b.x.Rows())
-	for i := range rows {
-		rows[i] = i
+	rows := make([]int, 0, b.x.Rows())
+	for i := 0; i < b.x.Rows(); i++ {
+		if b.weights == nil || b.weights[i] > 0 {
+			rows = append(rows, i)
+		}
 	}
 	_, err := b.grow(rows, 0)
 	return b.tree, err
@@ -199,12 +203,18 @@ func (b *builder) grow(rows []int, depth int) (int, error) {
 	pure := true
 	if b.classes > 0 {
 		n.probs = make([]float64, b.classes)
+		total := 0.0
 		for _, i := range rows {
-			n.probs[b.labels[i]]++
+			w := 1.0
+			if b.weights != nil {
+				w = b.weights[i]
+			}
+			total += w
+			n.probs[b.labels[i]] += w
 			pure = pure && b.labels[i] == b.labels[rows[0]]
 		}
 		for i := range n.probs {
-			n.probs[i] /= float64(len(rows))
+			n.probs[i] /= total
 		}
 	} else {
 		mean := 0.0
@@ -219,17 +229,27 @@ func (b *builder) grow(rows []int, depth int) (int, error) {
 	if pure || depth >= b.opts.MaxDepth || len(rows) < b.opts.MinSamplesSplit || len(rows)/2 < b.opts.MinSamplesLeaf {
 		return id, nil
 	}
-	f, cut, ordered, err := b.bestSplit(rows)
+	var f, cut int
+	var ordered []int
+	var threshold float64
+	var err error
+	if b.randomSplit {
+		f, cut, ordered, threshold, err = b.randomBestSplit(rows)
+	} else {
+		f, cut, ordered, err = b.bestSplit(rows)
+		if err == nil && f >= 0 {
+			a, c := b.x.At(ordered[cut-1], f), b.x.At(ordered[cut], f)
+			threshold = a/2 + c/2
+			if threshold < a || threshold >= c {
+				threshold = a
+			}
+		}
+	}
 	if err != nil {
 		return 0, err
 	}
 	if f < 0 {
 		return id, nil
-	}
-	a, c := b.x.At(ordered[cut-1], f), b.x.At(ordered[cut], f)
-	threshold := a/2 + c/2
-	if threshold < a || threshold >= c {
-		threshold = a
 	}
 	left, err := b.grow(ordered[:cut], depth+1)
 	if err != nil {
@@ -273,7 +293,11 @@ func (b *builder) bestSplit(rows []int) (feature, cut int, ordered []int, err er
 		var at int
 		var gain float64
 		if b.classes > 0 {
-			at, gain = b.classSplit(work, f)
+			if b.weights != nil {
+				at, gain = b.weightedClassSplit(work, f)
+			} else {
+				at, gain = b.classSplit(work, f)
+			}
 		} else {
 			at, gain = b.regressionSplit(work, f)
 		}

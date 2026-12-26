@@ -1,0 +1,60 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase8Fit/N256/DBSCAN-16  	      45	   2577810 ns/op	   18280 B/op	      30 allocs/op
+BenchmarkPhase8Fit/N256/DBSCAN-16  	      45	   2549858 ns/op	   18280 B/op	      30 allocs/op
+BenchmarkPhase8Fit/N256/DBSCAN-16  	      45	   2615469 ns/op	   18280 B/op	      30 allocs/op
+BenchmarkPhase8Fit/N256/Ward-16    	       4	  31261083 ns/op	16453528 B/op	      31 allocs/op
+BenchmarkPhase8Fit/N256/Ward-16    	       4	  31580094 ns/op	16454896 B/op	      32 allocs/op
+BenchmarkPhase8Fit/N256/Ward-16    	       4	  31235062 ns/op	16453524 B/op	      31 allocs/op
+BenchmarkPhase8Fit/N256/FullGMM-16 	      10	  10152691 ns/op	  140048 B/op	    1473 allocs/op
+BenchmarkPhase8Fit/N256/FullGMM-16 	      10	  10112356 ns/op	  140048 B/op	    1473 allocs/op
+BenchmarkPhase8Fit/N256/FullGMM-16 	      10	  10284355 ns/op	  140048 B/op	    1473 allocs/op
+BenchmarkPhase8Fit/N256/NMF-16     	      82	   1285882 ns/op	  271904 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N256/NMF-16     	      97	   1325801 ns/op	  271904 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N256/NMF-16     	      91	   1274005 ns/op	  271905 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N256/IsolationForest-16         	      76	   1584057 ns/op	  714513 B/op	     468 allocs/op
+BenchmarkPhase8Fit/N256/IsolationForest-16         	      67	   1564086 ns/op	  714512 B/op	     468 allocs/op
+BenchmarkPhase8Fit/N256/IsolationForest-16         	      78	   1590707 ns/op	  714512 B/op	     468 allocs/op
+BenchmarkPhase8Fit/N256/LOF-16                     	       7	  15106645 ns/op	   18592 B/op	       6 allocs/op
+BenchmarkPhase8Fit/N256/LOF-16                     	       7	  15166344 ns/op	   18592 B/op	       6 allocs/op
+BenchmarkPhase8Fit/N256/LOF-16                     	       7	  15340945 ns/op	   18592 B/op	       6 allocs/op
+BenchmarkPhase8Fit/N256/RobustCovariance-16        	     452	    240073 ns/op	   51104 B/op	      72 allocs/op
+BenchmarkPhase8Fit/N256/RobustCovariance-16        	     488	    242553 ns/op	   51104 B/op	      72 allocs/op
+BenchmarkPhase8Fit/N256/RobustCovariance-16        	     469	    245521 ns/op	   51104 B/op	      72 allocs/op
+BenchmarkPhase8Fit/N1024/DBSCAN-16                 	       3	  41631419 ns/op	   81642 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N1024/DBSCAN-16                 	       3	  41057797 ns/op	   81642 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N1024/DBSCAN-16                 	       3	  40888862 ns/op	   81642 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N1024/Ward-16                   	       1	 806941879 ns/op	321669872 B/op	      57 allocs/op
+BenchmarkPhase8Fit/N1024/Ward-16                   	       1	 792916700 ns/op	321664368 B/op	      51 allocs/op
+BenchmarkPhase8Fit/N1024/Ward-16                   	       1	 812607453 ns/op	321669776 B/op	      56 allocs/op
+BenchmarkPhase8Fit/N1024/FullGMM-16                	       3	  40894092 ns/op	  232208 B/op	    1473 allocs/op
+BenchmarkPhase8Fit/N1024/FullGMM-16                	       3	  41350029 ns/op	  232208 B/op	    1473 allocs/op
+BenchmarkPhase8Fit/N1024/FullGMM-16                	       3	  41547296 ns/op	  232208 B/op	    1473 allocs/op
+BenchmarkPhase8Fit/N1024/NMF-16                    	      22	   5129580 ns/op	 1070624 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N1024/NMF-16                    	      20	   5218715 ns/op	 1070624 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N1024/NMF-16                    	      20	   5267978 ns/op	 1070628 B/op	      37 allocs/op
+BenchmarkPhase8Fit/N1024/IsolationForest-16        	      32	   3595640 ns/op	  765584 B/op	     471 allocs/op
+BenchmarkPhase8Fit/N1024/IsolationForest-16        	      33	   3561210 ns/op	  765584 B/op	     471 allocs/op
+BenchmarkPhase8Fit/N1024/IsolationForest-16        	      30	   3579187 ns/op	  765584 B/op	     471 allocs/op
+BenchmarkPhase8Fit/N1024/LOF-16                    	       1	 280950921 ns/op	   73888 B/op	       6 allocs/op
+BenchmarkPhase8Fit/N1024/LOF-16                    	       1	 276171120 ns/op	   73888 B/op	       6 allocs/op
+BenchmarkPhase8Fit/N1024/LOF-16                    	       1	 273741757 ns/op	   73888 B/op	       6 allocs/op
+BenchmarkPhase8Fit/N1024/RobustCovariance-16       	      37	   3154940 ns/op	  383312 B/op	     150 allocs/op
+BenchmarkPhase8Fit/N1024/RobustCovariance-16       	      32	   3152253 ns/op	  383312 B/op	     150 allocs/op
+BenchmarkPhase8Fit/N1024/RobustCovariance-16       	      37	   3200765 ns/op	  383312 B/op	     150 allocs/op
+PASS
+ok  	go-toolkit/algo/learning	9.482s
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase8ICA/N256-16         	      40	   3046306 ns/op	   36808 B/op	      62 allocs/op
+BenchmarkPhase8ICA/N256-16         	      37	   2973710 ns/op	   36808 B/op	      62 allocs/op
+BenchmarkPhase8ICA/N256-16         	      38	   3026260 ns/op	   36809 B/op	      62 allocs/op
+BenchmarkPhase8ICA/N1024-16        	       9	  11917176 ns/op	  122824 B/op	      62 allocs/op
+BenchmarkPhase8ICA/N1024-16        	       9	  11843117 ns/op	  122824 B/op	      62 allocs/op
+BenchmarkPhase8ICA/N1024-16        	       9	  12086370 ns/op	  122824 B/op	      62 allocs/op
+PASS
+ok  	go-toolkit/algo/learning	0.930s

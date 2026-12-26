@@ -26,3 +26,13 @@ values cluster near the threshold.
 Factorization costs O(m n min(m,n)) arithmetic, O(mn) storage. Full-column-rank
 solves cost O(mn+n²); deficient/underdetermined solves also factor an n-by-r
 block, r being the estimated rank.
+
+## Cholesky (real SPD)
+
+`FactorCholesky(ctx, n, a)` factors a finite symmetric row-major real matrix
+into an immutable lower triangular factor. The input is not modified.
+`Lower` returns a copy, `LogDet` is the natural log determinant, `Whiten`
+solves the lower-triangular system using caller-supplied scratch, and
+`Solve` solves the original SPD system. Non-positive pivots and asymmetric
+inputs return `ErrNotPositiveDefinite`. Regularization, if needed, is a caller
+decision. Factorization costs O(n³) and solves cost O(n²).

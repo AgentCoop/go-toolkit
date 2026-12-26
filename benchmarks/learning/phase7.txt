@@ -1,0 +1,18 @@
+goos: linux
+goarch: amd64
+pkg: go-toolkit/algo/learning
+cpu: AMD Ryzen 7 8700F 8-Core Processor             
+BenchmarkPhase7GradientBoosting/N1024/Exact-16         	       4	  52132179 ns/op	         1.032 train_MSE	 4682128 B/op	    3206 allocs/op
+BenchmarkPhase7GradientBoosting/N1024/Exact-16         	       4	  52186484 ns/op	         1.032 train_MSE	 4682128 B/op	    3206 allocs/op
+BenchmarkPhase7GradientBoosting/N1024/Exact-16         	       4	  53380930 ns/op	         1.032 train_MSE	 4682128 B/op	    3206 allocs/op
+BenchmarkPhase7GradientBoosting/N1024/Histogram-16     	      66	   3633950 ns/op	         1.094 train_MSE	 3921075 B/op	    2209 allocs/op
+BenchmarkPhase7GradientBoosting/N1024/Histogram-16     	      58	   3651380 ns/op	         1.094 train_MSE	 3921077 B/op	    2209 allocs/op
+BenchmarkPhase7GradientBoosting/N1024/Histogram-16     	      55	   3770028 ns/op	         1.094 train_MSE	 3921081 B/op	    2209 allocs/op
+BenchmarkPhase7GradientBoosting/N8192/Exact-16         	       1	 541773312 ns/op	         1.192 train_MSE	36463184 B/op	    3207 allocs/op
+BenchmarkPhase7GradientBoosting/N8192/Exact-16         	       1	 533815512 ns/op	         1.192 train_MSE	36463280 B/op	    3208 allocs/op
+BenchmarkPhase7GradientBoosting/N8192/Exact-16         	       1	 544546581 ns/op	         1.192 train_MSE	36463088 B/op	    3206 allocs/op
+BenchmarkPhase7GradientBoosting/N8192/Histogram-16     	       8	  25703339 ns/op	         1.259 train_MSE	11837040 B/op	    2209 allocs/op
+BenchmarkPhase7GradientBoosting/N8192/Histogram-16     	       9	  25782665 ns/op	         1.259 train_MSE	11837050 B/op	    2209 allocs/op
+BenchmarkPhase7GradientBoosting/N8192/Histogram-16     	       9	  25049501 ns/op	         1.259 train_MSE	11837040 B/op	    2209 allocs/op
+PASS
+ok  	go-toolkit/algo/learning	4.543s

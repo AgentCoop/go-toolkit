@@ -8,7 +8,7 @@ differentiation and stateful stochastic optimization in the numerical
 and optimization packages. Phase 4 adds dense neural networks, resident
 training and checkpoints in [nn](nn/README.md). Phase 5 adds convolution,
 pooling, normalization, dropout, recurrence, attention, embeddings,
-and typed tensor autodiff with reusable allocations. A `.gitkeep` marker denotes a planned directory
+and typed tensor autodiff with reusable allocations. Phase 6 adds [shared ML infrastructure](PHASE6.md): model selection, pipelines, metrics, preprocessing and versioned persistence. Phase 7 adds [classical supervised learning](PHASE7.md): regularized linear models, multiclass SVM and SVR, weighted/randomized trees and exact/histogram boosting. Phase 8 adds [unsupervised learning](PHASE8.md): DBSCAN, hierarchical clustering, full-covariance mixtures, NMF, ICA and anomaly detection. Phase 9 adds [sparse and online learning](PHASE9.md): CSR text features, incremental linear and Bayesian estimators, passive-aggressive learning, mini-batch K-Means, incremental PCA and streaming scaling. Phase 10 adds [probabilistic and sequence learning](PHASE10.md): Gaussian processes, categorical HMM/Baum–Welch, linear-chain CRFs, Bayesian and variational regression, and linear-Gaussian state-space inference. A `.gitkeep` marker denotes a planned directory
 with no importable Go package.
 
 The [SMS spam classification demo](../../examples/learning/spam/README.md) integrates text feature extraction, Naive Bayes, resident neural-network training and portable inference on CPU or CUDA.
@@ -17,25 +17,30 @@ The [SMS spam classification demo](../../examples/learning/spam/README.md) integ
 
 | Package | Responsibility | Implementation status |
 | --- | --- | --- |
-| `data` | Dataset access, batch iteration, train/validation/test splits | Random/stratified split, batches, selection |
-| `preprocessing` | Scaling, normalization, encoding and imputation | Standard/min-max scaling, L2 normalization, mean imputation, label/one-hot encoding |
-| [`feature/text`](feature/text/README.md) | Text feature extraction | Unicode tokenization, unigram/bigram counts, TF-IDF and portable fitted vocabulary |
-| `loss` | Regression, classification and other training objectives | MSE, MAE, Huber, binary cross-entropy (probabilities and logits) |
-| `metric` | Prediction, classification, clustering and ranking evaluation | MSE, MAE, RMSE, R², accuracy, binary confusion metrics, ROC-AUC |
-| `modelselection` | Cross-validation, model comparison and hyperparameter search | Planned |
-| `linear` | Linear, logistic, Ridge, Lasso, Elastic Net and generalized linear models | Ordinary/Ridge least squares, binary logistic regression |
+| `data` | Dataset access, batch iteration, train/validation/test splits | Random/stratified split, K-fold, grouped and time-series folds, weighted sampling, batches, selection |
+| `preprocessing` | Scaling, normalization, encoding and imputation | Standard/min-max/robust/max-abs scaling, quantile transform, L2 normalization, mean/median imputation, label/one-hot encoding, incremental standardization (dense/CSR) |
+| [`feature/text`](feature/text/README.md) | Text feature extraction | Unicode tokenization, unigram/bigram counts, TF-IDF and portable fitted vocabulary (dense/CSR) |
+| `loss` | Regression, classification and other training objectives | MSE, MAE, Huber, hinge, quantile, log-cosh, binary cross-entropy (probabilities and logits) |
+| `metric` | Prediction, classification, clustering and ranking evaluation | Regression, binary/multiclass, ROC-AUC, PR-AUC, log loss, silhouette, ARI and ranking metrics |
+| `modelselection` | Cross-validation, model comparison and hyperparameter search | Grid/random search, learning curves |
+| `pipeline` | Compose fitted transformations and classifiers/regressors | Fitted chains and typed pipelines |
+| `feature` | Numeric feature engineering | Polynomial features and variance selection |
+| `persistence` | Versioned fitted-model serialization | Classical models and fitted transforms |
+| `calibration` | Probability calibration | Platt and isotonic calibration |
+| `inspection` | Model-agnostic inspection | Permutation importance |
+| `linear` | Linear, logistic, Ridge, Lasso, Elastic Net and generalized linear models | Ordinary/Ridge least squares, Lasso/Elastic Net, binary and multinomial logistic regression, online SGD and passive-aggressive (dense/CSR) |
 | `neighbors` | K-nearest neighbor and radius-based classification and regression | Exact KNN classification/regression, K-neighbor and radius queries |
-| `tree` | Decision trees for classification and regression | CART classification and regression |
-| `ensemble` | Bagging, Random Forest, Extra Trees, boosting and stacking | Random Forest classification/regression, squared-error gradient boosting; bagging via all features |
-| `svm` | Linear and kernel support vector machines | Binary linear and RBF C-SVM (SMO) |
-| `bayes` | Naive Bayes classifiers | Gaussian, Multinomial and Bernoulli Naive Bayes |
-| `gaussianprocess` | Gaussian process regression and classification | Planned |
-| `clustering` | K-Means, K-Medoids, DBSCAN, OPTICS, hierarchical and spectral clustering | K-Means, seeded k-means++, multiple restarts |
-| `decomposition` | PCA, kernel PCA, ICA, NMF and learned low-rank representations | PCA (centered thin SVD) |
+| `tree` | Decision trees for classification and regression | CART classification and regression, weighted and randomized trees, histogram Newton trees |
+| `ensemble` | Bagging, Random Forest, Extra Trees, boosting and stacking | Random Forest, Extra Trees, AdaBoost/SAMME/R2, exact and histogram gradient boosting (classification/regression) |
+| `svm` | Linear and kernel support vector machines | Binary and one-vs-one multiclass linear/RBF C-SVM, primal linear SVM, epsilon-SVR |
+| `bayes` | Naive Bayes classifiers | Gaussian, Multinomial and Bernoulli Naive Bayes, incremental dense/CSR variants, Bayesian and variational linear regression |
+| `gaussianprocess` | Gaussian process regression and classification | Exact GP regression, Laplace binary GP classification, RBF/Matérn/linear kernels |
+| `clustering` | K-Means, K-Medoids, DBSCAN, OPTICS, hierarchical and spectral clustering | K-Means, seeded k-means++, multiple restarts, mini-batch K-Means, DBSCAN, hierarchical (single/complete/average/Ward) |
+| `decomposition` | PCA, kernel PCA, ICA, NMF and learned low-rank representations | PCA (centered thin SVD), incremental PCA, NMF, FastICA |
 | `manifold` | t-SNE, UMAP, Isomap and locally linear embedding | Planned |
-| `density` | Kernel density estimation, mixture models and EM-based fitting | Gaussian KDE, diagonal Gaussian mixture (EM) |
-| `anomaly` | Isolation Forest, Local Outlier Factor and anomaly scoring | Planned |
-| `sequence` | Hidden Markov models and conditional random fields | Planned |
+| `density` | Kernel density estimation, mixture models and EM-based fitting | Gaussian KDE, diagonal and full-covariance Gaussian mixtures (EM) |
+| `anomaly` | Isolation Forest, Local Outlier Factor and anomaly scoring | Isolation Forest, LOF, trimmed covariance |
+| `sequence` | Hidden Markov models, conditional random fields and state-space models | Categorical HMM, forward/backward, Viterbi and Baum–Welch, linear-chain CRF, Kalman filter and RTS smoother |
 | `recommendation` | Collaborative filtering and recommender-specific models | Planned |
 | `semisupervised` | Label propagation and self-training | Planned |
 | `reinforcement` | Value-based, policy-gradient and actor-critic methods | Planned |
@@ -247,6 +252,12 @@ go test -count=1 -run '^TestPhase2' ./algo/learning
 python3 scripts/test.py benchmark --package ./algo/learning --bench '^BenchmarkPhase2$' --benchtime 100ms --bench-count 3
 go test ./algo/numeric/differentiation/autodiff/... ./algo/optimization/stochastic/...
 go test ./algo/learning/nn/...
+go test -count=1 -run '^TestPhase8' ./algo/learning
+go test -run '^$' -bench '^BenchmarkPhase8' -benchtime=100ms -count=3 ./algo/learning
+go test -count=1 -run '^TestPhase9' ./algo/learning
+go test -run '^$' -bench '^BenchmarkPhase9' -benchtime=100ms -count=3 ./algo/learning
+go test -count=1 -run '^TestPhase10' ./algo/learning
+go test -run '^$' -bench '^BenchmarkPhase10' -benchtime=100ms -count=3 ./algo/learning
 ```
 
 The [benchmark report](../../benchmarks/learning/README.md) records real
@@ -269,9 +280,20 @@ small problems or host-controlled iterations may favor CPU.
    and Adam/AdamW.
 4. **Implemented:** resident parameters, dense layers, activations,
    initialization, sequential/MLP models, mini-batch training and checkpoints.
-5. Convolutional, recurrent and attention models; specialized kernels where
-   profiling indicates a benefit.
-6. Additional sequence, recommendation, semi-supervised and reinforcement models.
+5. **Implemented:** convolutional, recurrent and attention models; tensor autodiff.
+6. **Implemented:** [ML infrastructure](PHASE6.md), including model selection,
+   metrics, preprocessing, pipelines, model persistence, calibration and inspection.
+7. **Implemented:** [classical supervised learning](PHASE7.md), including Lasso,
+   Elastic Net, multinomial logistic, linear/multiclass SVM, SVR, Extra Trees,
+   AdaBoost, and exact/histogram gradient boosting.
+8. **Implemented:** [unsupervised learning](PHASE8.md), including DBSCAN, hierarchical clustering, full-covariance Gaussian mixtures, NMF, FastICA, Isolation Forest, LOF and trimmed robust covariance.
+9. **Implemented:** [sparse and online learning](PHASE9.md), including sparse text features, online SGD, passive-aggressive, incremental Naive Bayes, mini-batch K-Means, incremental PCA and streaming standardization.
+10. **Implemented:** [probabilistic and sequence learning](PHASE10.md), including exact GP regression, Laplace GP classification, HMM/Baum–Welch, linear-chain CRFs, Bayesian/variational regression and Kalman filtering/RTS smoothing.
+11. Advanced neural network composition and transformers.
+12. Compute optimization.
+13. Representation and generative learning.
+14. Recommendation and semi-supervised learning.
+15. Reinforcement learning.
 
 When implementing a package, remove its `.gitkeep`, document data shapes,
 mutation, model ownership, randomness and numerical behavior, and add tests.

@@ -1,5 +1,5 @@
-// Package linear implements compute-backed linear models with detached host
-// model parameters. Fitting takes host data and an explicit execution.
+// Package linear implements native and compute-backed linear models with
+// detached host parameters. Accelerated fits take an explicit execution.
 package linear
 
 import (
