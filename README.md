@@ -23,18 +23,21 @@ a separate module with its own dependencies.
 | [`ds/uid`](ds/uid/README.md) | Concurrent integer sequences, sparse ID pools, generation-aware leases, UUIDv4/v7 | Entity and session identifiers |
 | `ds/set` | Concurrent generic set | Dependency sets, deduplication, work tracking; use plain maps for local hot paths |
 | `patterns/registry` | Concurrent key/value registry with optional overriding | Shared function/model/schema registries |
+| [`patterns/cor`](patterns/cor/README.md) | Concurrent keyed chain of responsibility, dependency ordering, reusable execution plans | Middleware, validation, packet processing |
+| [`patterns/middleware`](patterns/middleware/README.md) | Bidirectional request/response middleware on one dependency graph | Transport layers, logging, authentication and payload transformation |
 | `lang/funcopt` | Typed functional options | Graph and registry configuration |
 | `lang/slice` | Generic transformations, checked conversion and literal delimiter parser | Compiler collections, indexed extraction, configuration parsing |
 | `lang/str` | Unicode-aware string utilities and edit distance | Identifier normalization, text processing and diagnostic suggestions |
 | `lang/di` | Typed factory-based dependency container | Application composition and scoped simulation services |
 | `ds` | Shared comparable-key contract | Keyed heap constructors |
 | [`media`](media/README.md) | Video frames, conversion, native encoding, stream scheduling, IVF | — |
+| [`network/serial`](network/adapter/serial/README.md) | Linux serial devices as concurrent net.Conn byte streams | Absolute deadlines, cancellation, typed options |
 | [`network/webrtc`](network/webrtc/README.md) | Optional nested module: RTP video and WebRTC data channels | — |
 
 Graph edges are **prerequisite -> dependent**: `AddDependency(A,B)` means A
 must precede B. For compatibility with mesh-master, `Dependencies(A)`
 returns outgoing neighbors and `Dependents(B)` returns incoming neighbors.
-Graphs and heaps are externally synchronized; set and registry are concurrent.
+Graphs and heaps are externally synchronized; set, registry, chains and middleware are concurrent.
 Graph snapshots are detached; weighted values and heap elements are shallow
 copies. Set algebra reads separate snapshots, not a simultaneous atomic
 snapshot of two sets. Set Acquire callbacks must not reenter the set.
@@ -49,10 +52,11 @@ See [compute/README.md](compute/README.md) for the proposed hardware-independent
 
 ## Public API design
 
-Constructors return concrete pointers: Registry, Set, Heap, Graph and
+Constructors return concrete pointers: Registry, Chain, Middleware, Set, Heap, Graph and
 WeightedGraph, Container and Scope. Consumers may define their own interfaces for the operations
 they need. The library retains only narrow input contracts used by its
-algorithms and factories (topsort.DirectedGraph, set.Elements, di.Resolver), plus generic type constraints
+algorithms and factories (topsort.DirectedGraph, set.Elements, di.Resolver,
+cor.ElementHandler, middleware.ElementInterface), plus generic type constraints
 such as ds.ComparableItem. Graph and weighted graph Clone/Merge preserve their
 concrete types; Merge accepts graphs of the same type.
 
